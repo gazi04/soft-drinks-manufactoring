@@ -1,5 +1,6 @@
 """Generate the FUXA Modbus devices and tags of the PLCs (filler: address_map.py, syrup room:
-address_map_syrup.py, labeler: address_map_labeler.py, packer: address_map_packer.py) + the views (fuxa_views.py).
+address_map_syrup.py, labeler: address_map_labeler.py, packer: address_map_packer.py, blow moulder:
+address_map_blowmoulder.py) + the views (fuxa_views.py).
 
 FUXA needs one tag per PLC address it shows or writes. Typing ~40 tags in the
 editor would copy the I/O list a third time (io-list.md, address_map.py, FUXA),
@@ -15,7 +16,8 @@ tests/test_hmi_tags.py.
 What it does:
 - starts from FUXA's current project (GET /api/project) when FUXA answers, so
   views built in the editor are kept; otherwise from the export file;
-- replaces only the devices of MACHINES ("d_filler", "d_syrup", "d_labeler", "d_packer"), their connection-status tags and the views,
+- replaces only the devices of MACHINES ("d_filler", "d_syrup", "d_labeler", "d_packer",
+  "d_blowmoulder"), their connection-status tags and the views,
   alarms and charts built by fuxa_views.py; other ones made in the editor stay;
 - turns FUXA's DAQ (history logging) on for each machine's trend_tags only (Trends views, stages 6,
   S6, L6 and P6: TREND_TAGS of the filler, SYRUP_TREND_TAGS of the syrup room, LABELER_TREND_TAGS of the
@@ -37,6 +39,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from simulator import address_map as am
+from simulator import address_map_blowmoulder as bm
 from simulator import address_map_labeler as lm
 from simulator import address_map_packer as pm
 from simulator import address_map_syrup as sm
@@ -321,6 +324,94 @@ PACKER_TAGS: list[tuple[str, str, int, str, str]] = [
     ("Anim_Film", HOLDING, pm.ANIM_FILM, "Int16", "animation: sheet 0 none 1 feeding 2 in slot 3 under a pack"),
 ]
 
+# Blow moulder PLC (docs/blowmoulder/io-list.md, HMI stage B1). Same description prefixes; the computed
+# words (%MW40-42) are listed as "status" (as the packer's), the analog output LampPower (%QW0 = HR 0, the
+# first tag below HR 1024) as "output". Temperatures are INT in 0.1 degC, pressures in 0.1 bar: FUXA scales
+# them (BLOWMOULDER_SCALES). BlowPressure_Raw stays in counts (signed: below 0 = wire break), as the
+# transducer delivers it; the screen shows it next to the scaled BlowPressure.
+BLOWMOULDER_TAGS: list[tuple[str, str, int, str, str]] = [
+    # status, written by the PLC
+    ("State", HOLDING, bm.STATE, "Int16", "status: 0 Stopped, 1 Running, 2 Starved, 3 Blocked, 9 Fault"),
+    ("Step", HOLDING, bm.STEP, "Int16", "status: oven 0 IDLE, 10 FEED, 15 LOAD, 20 HEAT, 25 HOT, 900 FAULT"),
+    ("MouldStep", HOLDING, bm.MOULD_STEP, "Int16", "status: mould 0 IDLE, 10 WAIT_PREFORM, 20 GRIP, 22 SWING, "
+                                                   "24 RELEASE, 26 ARM_BACK, 30 CLOSE, 40 STRETCH, 50 BLOW, 52 HOLD, "
+                                                   "60 EXHAUST, 62 ROD_UP, 70 OPEN, 80 EJECT, 900 FAULT"),
+    ("BottleCount", HOLDING, bm.BOTTLE_COUNT, "Int16", "status: bottles put onto C1 (Cmd 4 zeroes it)"),
+    ("Lamp_Calc", HOLDING, bm.LAMP_CALC, "Int16", "status: lamp power the P controller asks for, %"),
+    ("BlowPressure", HOLDING, bm.BLOW_PRESSURE, "Int16", "status: blow pressure, bar in FUXA (PLC 0.1 bar, from the raw counts)"),
+    ("OvenError", HOLDING, bm.OVEN_ERROR, "Int16", "status: OvenSetpoint - OvenTemp, degC in FUXA (PLC 0.1 degC)"),
+    # alarms, written by the PLC
+    ("Alm_NoPreforms", COIL, bm.ALM_NO_PREFORMS, "Bool", "alarm: hopper empty and the oven waits (warning, Starved)"),
+    ("Alm_HandlingJam", COIL, bm.ALM_HANDLING_JAM, "Bool", "alarm: loader, arm or ejector not at its sensor in time (FAULT)"),
+    ("Alm_OutfeedBlocked", COIL, bm.ALM_OUTFEED_BLOCKED, "Bool", "alarm: Blocked longer than 2 min (warning)"),
+    ("Alm_CommLost", COIL, bm.ALM_COMM_LOST, "Bool", "alarm: heartbeat not toggled for 3 s"),
+    ("Alm_MouldFault", COIL, bm.ALM_MOULD_FAULT, "Bool", "alarm: mould or stretch rod not at its sensor in time (FAULT)"),
+    ("Alm_OvenOverTemp", COIL, bm.ALM_OVEN_OVER_TEMP, "Bool", "alarm: preform at or above OvenMax 130 degC (FAULT)"),
+    ("Alm_OvenHeatTimeout", COIL, bm.ALM_OVEN_HEAT_TIMEOUT, "Bool", "alarm: preform not hot within 15 s of HEAT (FAULT)"),
+    ("Alm_BlowFault", COIL, bm.ALM_BLOW_FAULT, "Bool", "alarm: BlowSetpoint not reached within 2 s of BLOW (FAULT)"),
+    ("Alm_ExhaustFault", COIL, bm.ALM_EXHAUST_FAULT, "Bool", "alarm: pressure not below 0.5 bar within 3 s of EXHAUST (FAULT)"),
+    ("Alm_OverPressure", COIL, bm.ALM_OVER_PRESSURE, "Bool", "alarm: blow pressure at or above MaxPressure 40 bar (FAULT)"),
+    ("Alm_PressureSensor", COIL, bm.ALM_PRESSURE_SENSOR, "Bool", "alarm: pressure transducer wire break or over range (FAULT)"),
+    # outputs, written by the PLC
+    ("HopperFeed", COIL, bm.HOPPER_FEED, "Bool", "output: hopper elevator / chute"),
+    ("Loader", COIL, bm.LOADER, "Bool", "output: loader, preform into the oven pocket"),
+    ("ArmToMould", COIL, bm.ARM_TO_MOULD, "Bool", "output: transfer arm, ON = into the mould"),
+    ("Gripper", COIL, bm.GRIPPER, "Bool", "output: gripper on the arm, ON = closed"),
+    ("MouldClose", COIL, bm.MOULD_CLOSE, "Bool", "output: mould halves, ON = close and lock"),
+    ("StretchRod", COIL, bm.STRETCH_ROD, "Bool", "output: stretch rod, ON = down"),
+    ("PreBlowValve", COIL, bm.PRE_BLOW_VALVE, "Bool", "output: pre-blow air (~8 bar) during the stretch"),
+    ("HighBlowValve", COIL, bm.HIGH_BLOW_VALVE, "Bool", "output: high-blow air up to BlowSetpoint"),
+    ("ExhaustValve", COIL, bm.EXHAUST_VALVE, "Bool", "output: exhaust, normally open (shut only in STRETCH, BLOW, HOLD)"),
+    ("Ejector", COIL, bm.EJECTOR, "Bool", "output: ejector, bottle out of the open mould onto C1"),
+    ("LampPower", HOLDING, bm.LAMP_POWER, "Int16", "output: IR lamp power 0-100 % (analog output %QW0 = HR 0)"),
+    # conditioned values, written by the PLC
+    ("Outfeed_Full", COIL, bm.OUTFEED_FULL, "Bool", "conditioned: C1 really full (C1_Full filtered)"),
+    ("Oven_Ready", COIL, bm.OVEN_READY, "Bool", "conditioned: preform inside OvenSetpoint +- OvenBand"),
+    ("Jog_Block", COIL, bm.JOG_BLOCK, "Bool", "conditioned: manual button held > 10 s, manual outputs ignored until all released"),
+    ("Preform_Hot", COIL, bm.PREFORM_HOT, "Bool", "conditioned: inside the window for SoakTime 1 s (heated through)"),
+    ("Pressure_Reached", COIL, bm.PRESSURE_REACHED, "Bool", "conditioned: BlowPressure >= BlowSetpoint"),
+    ("Pressure_Safe", COIL, bm.PRESSURE_SAFE, "Bool", "conditioned: below 0.5 bar and the sensor healthy: the mould may open"),
+    ("Starved", COIL, bm.STARVED, "Bool", "conditioned: no preform for 2 s and the mould waits too"),
+    ("Lamps_On", COIL, bm.LAMPS_ON, "Bool", "conditioned: lamps enabled (Auto, no FAULT, preform in the oven)"),
+    # sensors and wiring, written by the simulator (read only for the HMI)
+    ("Preform_At_Loader", COIL, bm.PREFORM_AT_LOADER, "Bool", "sensor: preform waits at the loader"),
+    ("Preform_In_Oven", COIL, bm.PREFORM_IN_OVEN, "Bool", "sensor: preform in the oven pocket"),
+    ("Arm_At_Oven", COIL, bm.ARM_AT_OVEN, "Bool", "sensor: transfer arm home above the oven pocket"),
+    ("Arm_At_Mould", COIL, bm.ARM_AT_MOULD, "Bool", "sensor: transfer arm inside the open mould"),
+    ("Mould_Closed", COIL, bm.MOULD_CLOSED, "Bool", "sensor: mould closed and locked"),
+    ("Mould_Open", COIL, bm.MOULD_OPEN, "Bool", "sensor: mould fully open"),
+    ("Rod_Up", COIL, bm.ROD_UP, "Bool", "sensor: stretch rod up"),
+    ("Rod_Down", COIL, bm.ROD_DOWN, "Bool", "sensor: stretch rod at the bottom"),
+    ("Bottle_In_Mould", COIL, bm.BOTTLE_IN_MOULD, "Bool", "sensor: photo eye, preform or bottle in the mould"),
+    ("Bottle_Ejected", COIL, bm.BOTTLE_EJECTED, "Bool", "sensor: bottle onto C1 (pulse per bottle)"),
+    ("Hopper_Empty", COIL, bm.HOPPER_EMPTY, "Bool", "sensor: preform hopper empty"),
+    ("Preform_Low", COIL, bm.PREFORM_LOW, "Bool", "sensor: preform hopper low (FUXA warning)"),
+    ("C1_Full", COIL, bm.C1_FULL, "Bool", "sensor: S1, C1 full"),
+    ("OvenTemp", HOLDING, bm.OVEN_TEMP, "Int16", "sensor: preform temperature, degC in FUXA (PLC 0.1 degC: 1050 = 105.0)"),
+    ("BlowPressure_Raw", HOLDING, bm.BLOW_PRESSURE_RAW, "Int16", "sensor: transducer counts 0-27648 = 0-40 bar, < 0 = wire break"),
+    ("E_Stop_OK", COIL, bm.E_STOP_OK, "Bool", "wiring: E-stop chain healthy (FALSE = stop)"),
+    ("Heartbeat", COIL, bm.HEARTBEAT, "Bool", "wiring: toggled every 1 s by the simulator"),
+    # commands and setpoints, written by the HMI (FUXA is the only writer)
+    ("Cmd", HOLDING, bm.CMD, "Int16", "command: 1 Start, 2 Stop, 3 Reset, 4 Reset counter (the PLC sets it back to 0)"),
+    ("ModeReq", HOLDING, bm.MODE_REQ, "Int16", "command: 0 Stop, 1 Auto, 2 Manual"),
+    ("OvenSetpoint", HOLDING, bm.OVEN_SETPOINT, "Int16", "setpoint: preform temperature, degC in FUXA (PLC 0.1 degC)"),
+    ("OvenBand", HOLDING, bm.OVEN_BAND, "Int16", "setpoint: Oven_Ready window +-, degC in FUXA (PLC 0.1 degC)"),
+    ("Kp", HOLDING, bm.KP, "Int16", "setpoint: P gain of the lamps, % per degC"),
+    ("Bias", HOLDING, bm.BIAS, "Int16", "setpoint: lamp power added to the P term, %"),
+    ("BlowSetpoint", HOLDING, bm.BLOW_SETPOINT, "Int16", "setpoint: high-blow pressure, bar in FUXA (PLC 0.1 bar)"),
+    # manual buttons, written by the HMI (hold-to-run, Manual mode only; the mould a toggle)
+    ("Man_HopperFeed", COIL, bm.MAN_HOPPER_FEED, "Bool", "manual: hopper elevator"),
+    ("Man_Loader", COIL, bm.MAN_LOADER, "Bool", "manual: loader"),
+    ("Man_Arm", COIL, bm.MAN_ARM, "Bool", "manual: transfer arm to the mould"),
+    ("Man_Gripper", COIL, bm.MAN_GRIPPER, "Bool", "manual: close the gripper"),
+    ("Man_MouldClose", COIL, bm.MAN_MOULD_CLOSE, "Bool", "manual: mould, each click closes / opens (toggle)"),
+    ("Man_Rod", COIL, bm.MAN_ROD, "Bool", "manual: stretch rod down"),
+    ("Man_Ejector", COIL, bm.MAN_EJECTOR, "Bool", "manual: ejector"),
+    # animation, written by the simulator, ignored by the PLC (HMI B0)
+    ("Anim_Hopper", HOLDING, bm.ANIM_HOPPER, "Int16", "animation: preforms in the hopper, 0-1000"),
+    ("Anim_Arm", HOLDING, bm.ANIM_ARM, "Int16", "animation: 1 = the gripper holds a preform"),
+    ("Anim_Mould", HOLDING, bm.ANIM_MOULD, "Int16", "animation: mould 0 empty 1 preform 2 stretched 3 bottle"),
+]
 
 
 @dataclass(frozen=True)
@@ -384,7 +475,18 @@ PACKER_SCALES = (("OvenTemp", 10), ("OvenSetpoint", 10), ("OvenHyst", 10), ("Ove
 PACKER_TREND_TAGS = ("OvenTemp", "OvenSetpoint", "PackCount", "State")
 PACKER = Machine("packer", "Packer PLC", "plc-packer:502", tuple(PACKER_TAGS), PACKER_TREND_TAGS,
                  scales=PACKER_SCALES)
-MACHINES = (FILLER, SYRUP, LABELER, PACKER)
+# Fixed-point tags of the blow moulder (io-list: INT in 0.1 degC / 0.1 bar). Not scaled: BlowPressure_Raw
+# (counts), LampPower / Lamp_Calc / Bias (%), Kp (% per degC).
+BLOWMOULDER_SCALES = (("OvenTemp", 10), ("OvenSetpoint", 10), ("OvenBand", 10), ("OvenError", 10),
+                      ("BlowPressure", 10), ("BlowSetpoint", 10))
+# Docker service plc-blowmolder (the service name keeps its spelling, the key is "blowmoulder")
+# Logged for the blow moulder's Trends view (HMI B6): the preform temperature against its setpoint, the lamp
+# power the P controller gives it (the analog output), the blow pressure (scaled first: history in degC / bar),
+# the bottles and the state. BlowPressure changes ~5 times a second while blowing (every change is stored).
+BLOWMOULDER_TREND_TAGS = ("OvenTemp", "OvenSetpoint", "LampPower", "BlowPressure", "BottleCount", "State")
+BLOWMOULDER = Machine("blowmoulder", "Blow moulder PLC", "plc-blowmolder:502", tuple(BLOWMOULDER_TAGS),
+                      BLOWMOULDER_TREND_TAGS, scales=BLOWMOULDER_SCALES)
+MACHINES = (FILLER, SYRUP, LABELER, PACKER, BLOWMOULDER)
 
 # the filler's ids under their old names (views and checks use them)
 DEVICE_ID, DEVICE_NAME, PLC_ADDRESS = FILLER.device_id, FILLER.name, FILLER.address
