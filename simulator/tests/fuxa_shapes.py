@@ -186,17 +186,18 @@ def goto(view_id: str) -> dict:
 
 def button(element_id: str, label: str, x: float, y: float, w: float, h: float, events: list[dict],
            background: str = "#c8c8c8", color: str = "#1d1d1d", tag_id: str | None = None,
-           ranges: list[dict] | None = None, actions: list[dict] | None = None) -> Shape:
+           ranges: list[dict] | None = None, actions: list[dict] | None = None, font_size: int = 14) -> Shape:
     """HTML button. With tag_id + ranges its background follows the tag (range color = background,
-    range stroke = text colour).
+    range stroke = text colour). font_size: 12 for the five-machine picker (HMI B2: FUXA's md-btn has no
+    padding but a 2 px margin, so a 52 px button leaves ~48 px; "Moulder" is 54.5 px at 14 bold).
 
     FUXA finds the inner <BUTTON> by the id prefix "B-HXB_" (label, colours), so the group id
     must start with "HXB_"; the prefix is added here.
     """
     element_id = element_id if element_id.startswith("HXB_") else f"HXB_{element_id}"
     style = (f"width: 100%; height: 100%; vector-effect: non-scaling-stroke; background-color: {background}; "
-             f"color: {color}; font-size: 14px; font-weight: bold;")
-    svg = (f'<g id="{element_id}" type="svg-ext-html_button" fill="{background}" font-size="14" {FONT} '
+             f"color: {color}; font-size: {font_size}px; font-weight: bold;")
+    svg = (f'<g id="{element_id}" type="svg-ext-html_button" fill="{background}" font-size="{font_size}" {FONT} '
            f'text-anchor="middle" stroke="{color}">'
            f'<rect id="{element_id}_r" stroke-width="0" x="{x}" y="{y}" width="{w}" height="{h}" fill="{background}" '
            f'stroke="{color}"/>'

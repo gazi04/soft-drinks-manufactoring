@@ -4,7 +4,7 @@
     uv run python tests/test_hmi_tags.py             # H1-H12: FUXA and all four PLCs must be running
 
 Checks:
-    H1 export (per device, filler + syrup room + labeler + packer): every signal of its address map has exactly one tag,
+    H1 export (per device, filler + syrup room + labeler + packer + blow moulder): every signal of its address map has exactly one tag,
        with FUXA address = Modbus number + 1, the right area and type (catches an edit in
        the editor that moved a tag); the degC / bar tags of the syrup room have FUXA's
        expression scale (read this / f, write Math.round(this * f)), no other tag has a scale
@@ -19,6 +19,8 @@ Checks:
        through FUXA: the PLC must get 35, then the old value
     H2 + H4 also run for the packer PLC (port 5024, HMI P1), and H3 there writes OvenHyst 4.5 degC
        through FUXA: the PLC must get 45, then the old value
+    H2 + H4 also run for the blow moulder PLC (port 5025, HMI B1; LampPower at HR 0 = FUXA address 1, signed
+       raw pressure), and H3 there writes OvenBand 6.5 degC through FUXA: the PLC must get 65, then the old value
     H5 header (export, stages 2, S2, L2 and P2), on every generated view:
        row 1 = all four machines: a chip per machine on its State that opens its screen, with one
        show-text per state, step and mode value; an E-stop segment per PLC (I17: red at 0, "E-stop OK" /
@@ -69,6 +71,13 @@ Checks:
        (0..220 degC) with the GlueMax tick, pocket body / label / word on every Anim_Station code, C3 slots
        on the bits of Anim_C3, turntable turning with SpinMotor, web on LabelFeed, the step texts, and
        Reset counter = ONE write of labeler Cmd 4
+    H14 Blow moulder screen (export, B3): a button per blow moulder Man_* (press 1 / release 0, visible only in
+       its Manual mode; the mould marked as a click toggle), setpoint limits checked by rule (window below
+       OvenMax, the P controller hot within HeatTimeout and settled inside the window at every corner of
+       setpoint / Kp / Bias, Kp x ErrMax inside INT, blow pressure >= BLOWN_BAR and below the regulator and
+       MaxPressure, PLC defaults inside), a lamp per output / conditioned / sensor bit, the bars (LampPower on
+       HR 0), the raw counts, the mould content per Anim_Mould code, parts drawn only on their end sensors,
+       C1 from the filler's word and motor, both step texts, one write of blow moulder Cmd 4
     H13 Packer screen (export, P3): a hold-to-run button per packer Man_* (visible only in its Manual mode),
        the 4 setpoint inputs with limits that pass five named rules (shrink: ready oven >= SHRINK_C; OvenMax;
        heater band < ready window; warm-up < HeatTimeout from the simulator's oven model; film = the PLC's
@@ -101,6 +110,7 @@ from pymodbus.client import ModbusTcpClient
 from pymodbus.exceptions import ModbusException
 
 from simulator import address_map as am
+from simulator import address_map_blowmoulder as bm
 from simulator import address_map_labeler as lm
 from simulator import address_map_packer as pm
 from simulator import address_map_syrup as sm
@@ -180,11 +190,29 @@ def expected_packer_addresses() -> set[tuple[str, int]]:
     return {(ft.HOLDING if 1024 <= getattr(pm, n) < 2048 else ft.COIL, getattr(pm, n)) for n in names}
 
 
+BLOWMOULDER_NOT_SIGNALS = {"OUTPUTS_START", "OUTPUTS_COUNT", "SENSOR_BLOCK_START", "EXTRA_SENSOR_BLOCK_START",
+                           "ANALOG_START", "ANALOG_COUNT", "STATUS_START", "STATUS_COUNT", "COMPUTED_START",
+                           "COMPUTED_COUNT", "ALARMS_START", "ALARMS_COUNT", "EXTRA_ALARMS_START",
+                           "EXTRA_ALARMS_COUNT", "CONDITIONED_START", "CONDITIONED_COUNT", "SETPOINTS_START",
+                           "SETPOINTS_COUNT", "ANIM_START", "ANIM_COUNT", "UNUSED_MX1_0", "LAMP_POWER_MAX",
+                           "RAW_FULL", "PRESS_FULL",
+                           "MOULD_EMPTY", "MOULD_PREFORM", "MOULD_STRETCHED", "MOULD_BOTTLE"}  # Anim_Mould codes
+
+
+def expected_blowmoulder_addresses() -> set[tuple[str, int]]:
+    """Every signal address in address_map_blowmoulder (the mould codes are values, LAMP_POWER_MAX, RAW_FULL and
+    PRESS_FULL scaling numbers). LampPower is the one holding register below 1024: %QW0 = HR 0."""
+    names = [n for n in dir(bm) if n.isupper() and isinstance(getattr(bm, n), int) and n not in BLOWMOULDER_NOT_SIGNALS]
+    holding = lambda n: 1024 <= getattr(bm, n) < 2048 or n == "LAMP_POWER"  # noqa: E731
+    return {(ft.HOLDING if holding(n) else ft.COIL, getattr(bm, n)) for n in names}
+
+
 def h1_export() -> list[bool]:
     return [h1_machine(ft.FILLER, expected_addresses(), fv.TAGS_ID),
             h1_machine(ft.SYRUP, expected_syrup_addresses(), fv.SYRUP_TAGS_ID),
             h1_machine(ft.LABELER, expected_labeler_addresses(), fv.LABELER_TAGS_ID),
-            h1_machine(ft.PACKER, expected_packer_addresses(), fv.PACKER_TAGS_ID)]
+            h1_machine(ft.PACKER, expected_packer_addresses(), fv.PACKER_TAGS_ID),
+            h1_machine(ft.BLOWMOULDER, expected_blowmoulder_addresses(), fv.BLOWMOULDER_TAGS_ID)]
 
 
 def h1_machine(m: ft.Machine, expected: set[tuple[str, int]], page_id: str) -> bool:
@@ -756,6 +784,171 @@ def h13_packer() -> bool:
     return check("H13 Packer screen", not problems, f"{len(items)} items" + (f"; {problems[:4]}" if problems else ""))
 
 
+BM_HEAT_TIMEOUT_S, BM_SOAK_S, BM_ERR_MAX = 15, 1.0, 1000  # PLC constants (docs/blowmoulder/state-diagram.md)
+BM_DEFAULTS = {"OvenSetpoint": 105, "OvenBand": 5, "Kp": 10, "Bias": 0, "BlowSetpoint": 35}  # PLC defaults (FUXA units)
+INT_MAX = 32767
+
+
+def preform_hot_s(setpoint_c: float, band_c: float, kp: int, bias: int) -> tuple[float | None, float]:
+    """A cold preform (room temperature) under the PLC's P controller and the simulator's lamp model:
+    seconds until it has been inside setpoint +- band for SoakTime (None = not within HeatTimeout), and the
+    temperature after 30 s (where it settles). PLC rule 5: LampPower = LIMIT(0, Bias + Kp * LIMIT(-ErrMax,
+    error, ErrMax) / 10, 100), error in 0.1 degC, INT division; lamp model: first order toward ROOM_C +
+    LAMP_GAIN_C_PER_PCT * power with PREFORM_TAU_S (machines/blowmoulder.py OvenThermal)."""
+    temp, soak, t, dt, hot_at = config.ROOM_C, 0.0, 0.0, 0.1, None
+    while t < 30.0:
+        error = max(-BM_ERR_MAX, min(round(setpoint_c * 10) - round(temp * 10), BM_ERR_MAX))
+        power = max(0, min(bias + int(kp * error / 10), 100))
+        target = config.ROOM_C + config.LAMP_GAIN_C_PER_PCT * power
+        temp = target + (temp - target) * math.exp(-dt / config.PREFORM_TAU_S)
+        t += dt
+        soak = soak + dt if abs(temp - setpoint_c) <= band_c else 0.0
+        if hot_at is None and soak >= BM_SOAK_S - 1e-9:
+            hot_at = t
+    return (hot_at if hot_at is not None and hot_at < BM_HEAT_TIMEOUT_S else None), temp
+
+
+def h14_blowmoulder() -> bool:
+    """The blow moulder screen (HMI B3): manual buttons, setpoints with safe limits (rules by name), a lamp per
+    signal, the analog bars (LampPower = the analog output at HR 0, the raw transducer counts), the mould
+    content per Anim_Mould code, the parts on their end sensors, counter reset."""
+    project = json.loads(ft.EXPORT.read_text())
+    view = next((v for v in project["hmi"]["views"] if v["id"] == fv.BLOWMOULDER_MAIN_ID), None)
+    if view is None:
+        return check("H14 Blow moulder screen", False, "view missing")
+    items, svg, problems = view["items"], view["svgcontent"], []
+    m = ft.BLOWMOULDER
+    B, mode = m.tag_id, m.tag_id("ModeReq")
+    for label, tag in fv.BLOWMOULDER_MANUAL_BUTTONS:  # press 1, release 0, only in its Manual mode (the PLC
+        item = prop(items, f"HXB_bm_{tag}")             # makes the mould a toggle: the HMI writes the same)
+        ev = {(e["type"], e["actparam"], e["actoptions"]["variableId"]) for e in item.get("events", [])}
+        want = {(k, n, B(tag)) for k, n in (("mousedown", "1"), ("mouseup", "0"), ("mouseout", "0"))}
+        shows = [a for a in item.get("actions", []) if a["type"] == "show" and a["variableId"] == mode]
+        if ev != want or not shows or shows[0]["range"] != {"min": fv.MANUAL, "max": fv.MANUAL}:
+            problems.append(f"manual {label} wrong")
+    if {t for _l, t in fv.BLOWMOULDER_MANUAL_BUTTONS} != {n for n, *_ in ft.BLOWMOULDER_TAGS if n.startswith("Man_")}:
+        problems.append("not one button per Man_* tag")
+    mould_label = dict((t, lbl) for lbl, t in fv.BLOWMOULDER_MANUAL_BUTTONS).get("Man_MouldClose", "")
+    if "⇄" not in mould_label or "Mould: click" not in svg:
+        problems.append("the mould button is not marked as a toggle (click = close / open)")
+    limits = {}
+    for _label, tag, _unit, lo, hi in fv.BLOWMOULDER_SETPOINTS:
+        p = prop(items, f"HXI_in_bm_{tag}")
+        opts = p.get("options", {})
+        if p.get("variableId") != B(tag) or not lo < hi or (opts.get("min"), opts.get("max")) != (lo, hi):
+            problems.append(f"setpoint {tag} wrong")
+        if (f'id="I-HXI_in_bm_{tag}" type="number" step="any"' in svg) != (m.factor(tag) != 1):
+            problems.append(f"setpoint {tag}: step attribute")
+        limits[tag] = (lo, hi)
+    if set(limits) != set(BM_DEFAULTS):
+        problems.append(f"setpoints {sorted(limits)} != the five PLC setpoints")
+    else:  # the limits keep every legal combination safe (fv.BLOWMOULDER_SETPOINTS comment), each rule by name
+        sp, band, kp, bias, blow = (limits[t] for t in ("OvenSetpoint", "OvenBand", "Kp", "Bias", "BlowSetpoint"))
+        if sp[1] + band[1] >= fv.BM_OVEN_MAX_C:
+            problems.append(f"OvenMax rule: window up to {sp[1] + band[1]} degC reaches OvenMax {fv.BM_OVEN_MAX_C}")
+        for s in sp:  # the narrowest window at every corner of setpoint, gain and bias
+            for k in kp:
+                for bs in bias:
+                    hot, settled = preform_hot_s(s, band[0], k, bs)
+                    if hot is None:
+                        problems.append(f"window rule: setpoint {s}, Kp {k}, Bias {bs}, window ±{band[0]}: "
+                                        f"never hot within {BM_HEAT_TIMEOUT_S} s (settles at {settled:.1f} degC)")
+        if kp[1] * BM_ERR_MAX > INT_MAX:
+            problems.append(f"INT rule: Kp {kp[1]} x ErrMax {BM_ERR_MAX} > {INT_MAX}")
+        if not (config.BLOWN_BAR <= blow[0] and blow[1] < config.HIGH_BLOW_BAR < fv.BM_MAX_BAR):
+            problems.append(f"blow rule: {blow} bar not within BLOWN_BAR {config.BLOWN_BAR} .. regulator "
+                            f"{config.HIGH_BLOW_BAR} < MaxPressure {fv.BM_MAX_BAR}")
+        outside = [t for t, v in BM_DEFAULTS.items() if not limits[t][0] <= v <= limits[t][1]]
+        if outside:
+            problems.append(f"PLC defaults outside the limits: {outside}")
+    lamps = [tag for _x, column in fv.BLOWMOULDER_LAMP_COLUMNS for tag, _label in column] + ["Starved", "Jog_Block"]
+    signals = [n for n, _a, _n, kind, d in ft.BLOWMOULDER_TAGS
+               if d.split(":")[0] in ("output", "conditioned", "sensor") and kind == "Bool"]
+    if sorted(lamps) != sorted(signals):
+        problems.append(f"lamps != outputs + conditioned + sensors: {sorted(set(signals) ^ set(lamps))}")
+    for tag in lamps:
+        if prop(items, f"lamp_{tag}").get("variableId") != B(tag):
+            problems.append(f"no lamp {tag}")
+    for bar, tag, top in (("GXP_bm_oven_temp", "OvenTemp", fv.BM_TEMP_SCALE_C),
+                          ("GXP_bm_oven_setpoint", "OvenSetpoint", fv.BM_TEMP_SCALE_C),
+                          ("GXP_bm_lamp_calc", "Lamp_Calc", 100), ("GXP_bm_lamp_power", "LampPower", 100),
+                          ("GXP_bm_pressure", "BlowPressure", fv.BM_PRESS_SCALE_BAR),
+                          ("GXP_bm_blow_setpoint", "BlowSetpoint", fv.BM_PRESS_SCALE_BAR),
+                          ("GXP_bm_hopper", "Anim_Hopper", config.HOPPER_PREFORMS)):
+        p = prop(items, bar)
+        if p.get("variableId") != B(tag) or (p.get("ranges") or [{}])[0].get("max") != top:
+            problems.append(f"bar {tag} wrong")
+    lamp_power = project["devices"][m.device_id]["tags"].get(B("LampPower"), {})
+    if (lamp_power.get("memaddress"), lamp_power.get("address")) != (ft.HOLDING, ft.fuxa_address(bm.LAMP_POWER)):
+        problems.append("the LampPower bar is not on the analog output %QW0 (HR 0)")
+    for tick in ("bm_oven_max_tick", "bm_max_pressure_tick", "bm_exhaust_limit_tick"):
+        if f'id="{tick}"' not in svg:
+            problems.append(f"no {tick}")
+    for value_id, tag in (("val_bm_OvenTemp", "OvenTemp"), ("val_bm_OvenError", "OvenError"),
+                          ("val_bm_Lamp_Calc", "Lamp_Calc"), ("val_bm_LampPower", "LampPower"),
+                          ("val_bm_BlowPressure", "BlowPressure"), ("val_bm_BlowPressure_Raw", "BlowPressure_Raw"),
+                          ("val_bm_BottleCount", "BottleCount"), ("val_bm_hopper", "Anim_Hopper")):
+        if prop(items, value_id).get("variableId") != B(tag):
+            problems.append(f"no value {value_id}")
+    ev = prop(items, "HXB_bm_reset_counter").get("events", [])  # one write: Cmd = 4 of the BLOW MOULDER
+    if [(e["type"], e["actoptions"].get("variableId"), e["actparam"]) for e in ev] != [("click", B("Cmd"), "4")]:
+        problems.append(f"Reset counter does not write blow moulder Cmd = 4 (once): {ev}")
+    drawn = {}  # Anim_Mould code -> the content shapes drawn for it
+    for code, word in fv.MOULD_WORDS.items():
+        if code == bm.MOULD_EMPTY:
+            continue
+        p = prop(items, f"bm_mould_{word}")
+        if p.get("variableId") != B("Anim_Mould"):
+            problems.append(f"bm_mould_{word} not on Anim_Mould")
+        for r in p.get("ranges", []):
+            if r["color"] != "none":
+                drawn.setdefault(r["min"], []).append(word)
+    if drawn != {bm.MOULD_PREFORM: ["preform"], bm.MOULD_STRETCHED: ["stretched"], bm.MOULD_BOTTLE: ["bottle"]}:
+        problems.append(f"mould content per code {drawn}")
+    for code in fv.MOULD_WORDS:
+        if not shows_at(items, f"bm_mould_word_{code}", B("Anim_Mould"), code):
+            problems.append(f"no mould word {code}")
+    on_one = {"bm_arm_home": "Arm_At_Oven", "bm_arm_mould": "Arm_At_Mould", "bm_arm_preform": "Anim_Arm",
+              "bm_half_l_closed": "Mould_Closed", "bm_half_r_closed": "Mould_Closed", "bm_half_l_open": "Mould_Open",
+              "bm_half_r_open": "Mould_Open", "bm_rod_up": "Rod_Up", "bm_rod_down": "Rod_Down",
+              "bm_at_loader": "Preform_At_Loader"}
+    for element_id, tag in on_one.items():  # drawn only while its end sensor is ON
+        p = prop(items, element_id)
+        shown = {r["min"] for r in p.get("ranges", []) if r["color"] != "none"}
+        if p.get("variableId") != B(tag) or shown != {1} or p.get("bitmask") is not None:
+            problems.append(f"{element_id} not drawn only while {tag} is ON")
+    for element_id, tag in (("bm_chute", "HopperFeed"), ("bm_loader", "Loader"), ("bm_ejector", "Ejector"),
+                            ("bm_lamp0", "LampPower"), ("bm_lamp1", "LampPower"), ("bm_pocket_preform", "OvenTemp"),
+                            ("bm_pocket_empty", "Preform_In_Oven"), ("bm_air_PreBlowValve", "PreBlowValve"),
+                            ("bm_air_HighBlowValve", "HighBlowValve"), ("bm_air_ExhaustValve", "ExhaustValve")):
+        if prop(items, element_id).get("variableId") != B(tag):
+            problems.append(f"{element_id} not on {tag}")
+    red_from = [r["min"] for r in prop(items, "bm_pocket_preform").get("ranges", []) if r["color"] == fv.RED]
+    if red_from != [fv.BM_OVEN_MAX_C]:
+        problems.append(f"the preform turns red from {red_from}, not at OvenMax {fv.BM_OVEN_MAX_C}")
+    for k in range(4):  # the start of C1 from the FILLER's slot word; its rollers on the filler's motor
+        p = prop(items, f"bm_c1_slot{k}")
+        if p.get("variableId") != ft.FILLER.tag_id("Anim_C1") or p.get("bitmask") != 1 << k:
+            problems.append(f"C1 slot {k} not on bit {k} of the filler's Anim_C1")
+    for k in range(2):
+        acts = prop(items, f"bm_c1_roller{k}").get("actions", [])
+        if {(a["type"], a["range"]["min"], a["variableId"]) for a in acts} != {
+                ("clockwise", 1, ft.FILLER.tag_id("ConveyerMotor1")), ("stop", 0, ft.FILLER.tag_id("ConveyerMotor1"))}:
+            problems.append(f"bm_c1_roller{k} does not turn with the filler's ConveyerMotor1")
+    for prefix, tag, names in (("bm_step", "Step", fv.BLOWMOULDER_STEP_NAMES),
+                               ("bm_mould_step", "MouldStep", fv.BLOWMOULDER_MOULD_STEP_NAMES)):
+        for number in names:
+            if not shows_at(items, f"{prefix}_{number}", B(tag), number):
+                problems.append(f"no {tag} text {number}")
+    if not shows_at(items, "bm_manual_blocked", B("Jog_Block"), 1):
+        problems.append("no 'manual blocked' text on Jog_Block")
+    missing = [i for i in items if f'id="{i}"' not in svg]
+    if missing:
+        problems.append(f"items without SVG element {missing[:3]}")
+    return check("H14 Blow moulder screen", not problems,
+                 f"{len(items)} items" + (f"; {problems[:4]}" if problems else ""))
+
+
 def h7_line() -> bool:
     """Every Line view (filler, syrup room, labeler in header row 2) has the same body."""
     project = json.loads(ft.EXPORT.read_text())
@@ -803,6 +996,7 @@ def h7_body(view: dict) -> list[str]:
     problems += h7_syrup(view)
     problems += h7_labeler(view)
     problems += h7_packer(view)
+    problems += h7_blowmoulder(view)
     missing = [i for i in items if f'id="{i}"' not in view["svgcontent"]]
     if missing:
         problems.append(f"items without SVG element {missing[:3]}")
@@ -925,6 +1119,60 @@ def h7_packer(view: dict) -> list[str]:
     return problems
 
 
+def h7_blowmoulder(view: dict) -> list[str]:
+    """B4: the blow moulder block above the start of C1 (State colour, click -> its screen, both steps, preform
+    temperature, blow pressure and preforms left drawn click-through on top), the chute from it down to C1's
+    entry, the counter of blown bottles, the old grey stand-in gone."""
+    items, svg, problems = view["items"], view["svgcontent"], []
+    B = ft.BLOWMOULDER.tag_id
+    block = prop(items, "blowmoulder_block")
+    if block.get("variableId") != B("State") or {(r["min"], r["max"]) for r in block.get("ranges", [])} \
+            != {(v, v) for v in fv.STATE_COLOURS}:
+        problems.append("blow moulder block not coloured by the blow moulder State")
+    if goes_to(items, "blowmoulder_block") != fv.BLOWMOULDER_MAIN_ID:
+        problems.append("blow moulder block does not open the Blow moulder view")
+    on_top = []
+    for prefix, tag, names in (("blowmoulder_state", "State", STATE_NAMES),
+                               ("blowmoulder_step_line", "Step", fv.BLOWMOULDER_STEP_NAMES),
+                               ("blowmoulder_mould_line", "MouldStep", fv.BLOWMOULDER_MOULD_STEP_NAMES)):
+        bad = [n for n in names if not shows_at(items, f"{prefix}_{n}", B(tag), n)]
+        if bad:
+            problems.append(f"blow moulder {tag} texts {bad[:3]}")
+        on_top += [f"{prefix}_{n}" for n in names]
+    for value_id, tag in (("line_preform", "OvenTemp"), ("line_blow", "BlowPressure"), ("line_hopper", "Anim_Hopper")):
+        if prop(items, value_id).get("variableId") != B(tag):
+            problems.append(f"{value_id} not on the blow moulder {tag}")
+        on_top.append(value_id)
+    for element_id in on_top:
+        element = re.search(rf'<\w+ [^>]*id="{element_id}"[^>]*>', svg)
+        if element is None or 'pointer-events="none"' not in element.group(0):
+            problems.append(f"{element_id} catches the blow moulder block's click")
+            break
+    if prop(items, "line_blowmoulder_bottlecount").get("variableId") != B("BottleCount"):
+        problems.append("blown-bottle counter not on the blow moulder BottleCount")
+
+    def box(element_id: str) -> tuple[float, float, float, float] | None:
+        element = re.search(rf'<rect [^>]*id="{element_id}"[^>]*>', svg)
+        if element is None:
+            return None
+        a = {k: float(v) for k, v in BOX_ATTR.findall(element.group(0))}
+        return a["x"], a["y"], a["x"] + a["width"], a["y"] + a["height"]
+    blk, chute, c1_start, syrup = (box(i) for i in ("blowmoulder_block", "c1_chute", "c1_slot0", "syrup_block"))
+    if None in (blk, chute, c1_start, syrup):
+        return problems + ["blow moulder block, chute, C1's first slot or the syrup block missing"]
+    c1_label_top = fv.BELT_Y - 90 - 13  # C1's label (13 px) above the belt
+    if not (blk[0] >= 0 and blk[1] > 132 and blk[3] <= c1_label_top and blk[2] < syrup[0]
+            and blk[0] <= c1_start[0] <= blk[2]):
+        problems.append(f"blow moulder block {blk} not above the start of C1 {c1_start} (below the title, above "
+                        f"C1's label at {c1_label_top}, left of the syrup room {syrup[0]})")
+    if not (abs(chute[1] - blk[3]) < 1 and chute[2] <= c1_start[0] and chute[3] >= fv.BELT_Y
+            and blk[0] <= chute[0]):
+        problems.append(f"chute {chute} does not run from the block down to C1's entry {c1_start}")
+    if re.search(r'>moulder</text>\s*<text[^>]*>simulated<', svg):
+        problems.append("the old grey blow moulder stand-in is still drawn")
+    return problems
+
+
 def h7_syrup(view: dict) -> list[str]:
     """S4: the syrup room block (State colour, click -> its screen, state / step / buffer drawn
     click-through on top), the product pipe from the syrup PLC's output, the filler's input lamp."""
@@ -1031,6 +1279,34 @@ def h8_alarms() -> bool:
                  + (f"; {problems[:4]}" if problems else ""))
 
 
+CHART_MIN_H = 250  # FUXA's chart chrome takes ~170 px (B6 live, 2026-11-28): below 250 px the plot is unreadable
+
+
+def chart_geometry(view: dict, widget_ids: list[str]) -> list[str]:
+    """Every chart of a Trends view: >= CHART_MIN_H high, inside the view below the header, no two overlapping
+    (read from the chart's <rect id="HXC_…_r"> in the view's SVG)."""
+    problems, boxes = [], {}
+    for wid in widget_ids:
+        m = re.search(rf'<rect id="{re.escape(wid)}_r" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" '
+                      rf'height="([\d.]+)"', view["svgcontent"])
+        if m is None:
+            problems.append(f"{wid}: no chart rect")
+            continue
+        x, y, w, h = (float(v) for v in m.groups())
+        boxes[wid] = (x, y, w, h)
+        if h < CHART_MIN_H:
+            problems.append(f"{wid}: {h:g} px high (< {CHART_MIN_H}, plot unreadable)")
+        if y < fv.HEADER_H or x < 0 or x + w > fv.W or y + h > fv.H:
+            problems.append(f"{wid}: outside the view below the header")
+    ids = list(boxes)
+    for n, a in enumerate(ids):
+        for b in ids[n + 1:]:
+            (ax, ay, aw, ah), (bx, by, bw, bh) = boxes[a], boxes[b]
+            if ax < bx + bw and bx < ax + aw and ay < by + bh and by < ay + ah:
+                problems.append(f"{a} overlaps {b}")
+    return problems
+
+
 def h9_trends() -> bool:
     """Per machine: DAQ on exactly its trend tags, its charts bound to its device, its Trends view."""
     project = json.loads(ft.EXPORT.read_text())
@@ -1076,6 +1352,7 @@ def h9_trends() -> bool:
         missing = [i for i in view["items"] if f'id="{i}"' not in view["svgcontent"]]
         if missing:
             problems.append(f"items without SVG element {missing[:3]}")
+        problems += chart_geometry(view, [i["id"] for i in widgets])
     menu = project["hmi"]["layout"].get("navigation", {}).get("items", [])
     if fv.TRENDS_ID not in {m.get("view") for m in menu}:
         problems.append("side menu has no Trends entry")
@@ -1151,6 +1428,24 @@ def h10_daq_packer() -> bool:
         if raw:
             problems.append(f"{tag} stored as {max(raw):g} (> {top}: not scaled)")
     return check("H10 DAQ packer", not problems, f"points in 10 min: {counts}" + (f"; {problems[:4]}" if problems else ""))
+
+
+def h10_daq_blowmoulder() -> bool:
+    """The blow moulder's history (HMI B6): every trend tag has points from the last 10 min, stored in degC / bar
+    as shown. Checked on OvenSetpoint (95-115 degC; the raw INT would be 950-1150), OvenTemp (below OvenMax 130;
+    raw up to 1300) and BlowPressure (below MaxPressure 40 bar; raw up to 400); LampPower 0-100 %."""
+    m = ft.BLOWMOULDER
+    problems, counts = [], {}
+    for tag in m.trend_tags:
+        counts[tag] = len(fuxa_history(tag, 10, m))
+        if not counts[tag]:
+            problems.append(f"no {tag} history in the last 10 min")
+    for tag, top in (("OvenSetpoint", 130), ("OvenTemp", 150), ("BlowPressure", 45), ("LampPower", 100)):
+        raw = [v for _, v in fuxa_history(tag, 10, m) if v > top]
+        if raw:
+            problems.append(f"{tag} stored as {max(raw):g} (> {top}: not scaled)")
+    return check("H10 DAQ blowmoulder", not problems,
+                 f"points in 10 min: {counts}" + (f"; {problems[:4]}" if problems else ""))
 
 
 def fuxa_values(ids: list[str]) -> dict[str, object]:
@@ -1328,6 +1623,39 @@ def packer_live() -> list[bool]:
         plc.close()
 
 
+def h3_blowmoulder(plc: ModbusTcpClient) -> bool:
+    """A scaled blow moulder setpoint written through FUXA: OvenBand 6.5 degC -> PLC 65 (inside the HMI
+    limits 5-10 degC); the old value is written back."""
+    old = plc_value(plc, ft.HOLDING, bm.OVEN_BAND)
+    probe = 6.5 if old != 65 else 7.5
+    fuxa_set(ft.BLOWMOULDER.tag_id("OvenBand"), probe)
+    time.sleep(0.5)
+    seen = plc_value(plc, ft.HOLDING, bm.OVEN_BAND)
+    fuxa_set(ft.BLOWMOULDER.tag_id("OvenBand"), old / 10)
+    time.sleep(0.5)
+    back = plc_value(plc, ft.HOLDING, bm.OVEN_BAND)
+    return check("H3 write path blowmoulder", seen == round(probe * 10) and back == old,
+                 f"OvenBand via FUXA {probe} degC -> PLC {seen} ({round(probe * 10)} expected), restored {back} (was {old})")
+
+
+def blowmoulder_live() -> list[bool]:
+    """H4 + H2 + H3 + H10 for the blow moulder PLC (port 5025, HMI B1 / B6). H2 includes LampPower at HR 0 (FUXA address 1)
+    and the signed BlowPressure_Raw / BlowPressure / OvenError. H3 writes one setpoint FUXA owns and restores it."""
+    plc = ModbusTcpClient(config.PLC_HOST, port=config.BLOWMOULDER_PORT, timeout=2)
+    try:
+        if not plc.connect():
+            return [check("H2 read path blowmoulder", False,
+                          f"no connection to {config.PLC_HOST}:{config.BLOWMOULDER_PORT}")]
+        plc.read_holding_registers(bm.STATE, count=1)
+        return [h4_connected(ft.BLOWMOULDER), h2_read(plc, ft.BLOWMOULDER), h3_blowmoulder(plc),
+                h10_daq_blowmoulder()]
+    except (ModbusException, OSError):
+        return [check("H2 read path blowmoulder", False,
+                      "the blow moulder PLC does not answer on Modbus (upload the program)")]
+    finally:
+        plc.close()
+
+
 def filler_live() -> list[bool]:
     """H4, H2, H3, H10 for the filler PLC (port 502). A filler that does not answer is one FAIL, so
     the syrup room's checks still run."""
@@ -1345,9 +1673,9 @@ def filler_live() -> list[bool]:
 
 def main() -> None:
     results = [*h1_export(), h5_header(), h6_filler(), h7_line(), h8_alarms(), h9_trends(), h11_syrup(),
-               h12_labeler(), h13_packer()]
+               h12_labeler(), h13_packer(), h14_blowmoulder()]
     if "--offline" not in sys.argv:
-        results += filler_live() + syrup_live() + labeler_live() + packer_live()
+        results += filler_live() + syrup_live() + labeler_live() + packer_live() + blowmoulder_live()
     print(f"\n{sum(results)}/{len(results)} checks passed")
     sys.exit(0 if all(results) else 1)
 

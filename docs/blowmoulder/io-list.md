@@ -65,11 +65,11 @@ No signal to other machines: the link to the filler is C1 (S1 wired here, motor 
 | --- | --- | --- | --- | --- |
 | Cmd | INT | %MW0 | HR 1024 | 1 = Start, 2 = Stop, 3 = Reset (alarms), 4 = Reset counter (`BottleCount` → 0, Q6) |
 | ModeReq | INT | %MW1 | HR 1025 | 0 = Stop, 1 = Auto, 2 = Manual |
-| OvenSetpoint | INT (0.1 °C) | %MW30 | HR 1054 | Preform temperature, default 1050 = 105 °C; HMI limits 950–1200 (below `OvenMax`) |
-| OvenBand | INT (0.1 °C) | %MW31 | HR 1055 | `Oven_Ready` window around the setpoint, default 50 = ±5 °C; HMI limits 20–100 |
-| Kp | INT (% per °C) | %MW32 | HR 1056 | P gain of the lamp controller, default 10; HMI limits 1–30 (keeps `Kp · error` inside INT) |
-| Bias | INT (%) | %MW33 | HR 1057 | Lamp power added to the P term, default 0 (shows the P offset); HMI limits 0–100 |
-| BlowSetpoint | INT (0.1 bar) | %MW34 | HR 1058 | High-blow pressure that must be reached, default 350 = 35 bar; HMI limits 250–380 (below `MaxPressure`) |
+| OvenSetpoint | INT (0.1 °C) | %MW30 | HR 1054 | Preform temperature, default 1050 = 105 °C; HMI limits 950–1150 (window top < `OvenMax`; narrowed 2026-11-27, HMI plan answer 4) |
+| OvenBand | INT (0.1 °C) | %MW31 | HR 1055 | `Oven_Ready` window around the setpoint, default 50 = ±5 °C; HMI limits 50–100 (the P offset must fit inside; narrowed 2026-11-27) |
+| Kp | INT (% per °C) | %MW32 | HR 1056 | P gain of the lamp controller, default 10; HMI limits 8–30 (8: offset ≤ 4.2 °C with `Bias` 0, narrowed 2026-11-27; 30 keeps `Kp · error` inside INT) |
+| Bias | INT (%) | %MW33 | HR 1057 | Lamp power added to the P term, default 0 (shows the P offset); HMI limits 0–50 (narrowed 2026-11-27: settles inside the window) |
+| BlowSetpoint | INT (0.1 bar) | %MW34 | HR 1058 | High-blow pressure that must be reached, default 350 = 35 bar; HMI limits 300–380 (from `BLOWN_BAR` 30 bar, a good bottle; below the 39 bar regulator and `MaxPressure`; narrowed 2026-11-27, HMI B3) |
 
 Defaults copied in on the first scan (`Def_…` → setpoints, as in the other machines). Values that protect people or the product are **constants, not setpoints** (listed in `state-diagram.md`): `OvenMax` 1300 (130 °C, PET crystallises), `ExhaustLimit` 5 (0.5 bar, mould may open), `MaxPressure` 400 (40 bar), soak / blow hold / grip times and the timeouts.
 

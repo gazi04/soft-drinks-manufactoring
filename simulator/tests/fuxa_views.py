@@ -24,10 +24,11 @@ it back to 0) and ModeReq (0 Stop, 1 Auto, 2 Manual) of the machine in row 2.
 from dataclasses import dataclass
 
 from simulator import address_map as am
+from simulator import address_map_blowmoulder as bm
 from simulator import address_map_labeler as lm
 from simulator import address_map_packer as pm
 from simulator import config
-from simulator.plcs import (ALARM_NAMES, LABELER_ALARM_NAMES, LABELER_STEP_NAMES, MODE_NAMES, PACKER_ALARM_NAMES,
+from simulator.plcs import (ALARM_NAMES, BLOWMOULDER_ALARM_NAMES, BLOWMOULDER_MOULD_STEP_NAMES, BLOWMOULDER_STEP_NAMES, LABELER_ALARM_NAMES, LABELER_STEP_NAMES, MODE_NAMES, PACKER_ALARM_NAMES,
                             PACKER_STEP_NAMES, PACKER_WRAP_STEP_NAMES, STATE_NAMES, STEP_NAMES, SYRUP_ALARM_NAMES,
                             SYRUP_STEP_NAMES)
 
@@ -59,12 +60,20 @@ PACKER_MAIN_ID, PACKER_MAIN_NAME = "v_packer_main", "Packer"  # the packer's scr
 PACKER_LINE_ID, PACKER_LINE_NAME = "v_packer_line", "Line (packer)"
 PACKER_ALARMS_ID, PACKER_ALARMS_NAME = "v_packer_alarms", "Alarms (packer)"
 PACKER_TRENDS_ID, PACKER_TRENDS_NAME = "v_packer_trends", "Trends (packer)"
+BLOWMOULDER_TAGS_ID, BLOWMOULDER_TAGS_NAME = "v_blowmoulder_tags", "Blow moulder tags"  # side menu only (HMI B1)
+BLOWMOULDER_MAIN_ID, BLOWMOULDER_MAIN_NAME = "v_blowmoulder_main", "Blow moulder"  # its screen (HMI B3)
+# Line, Alarms and Trends a fifth time with the blow moulder in header row 2 (HMI B2)
+BLOWMOULDER_LINE_ID, BLOWMOULDER_LINE_NAME = "v_blowmoulder_line", "Line (blow moulder)"
+BLOWMOULDER_ALARMS_ID, BLOWMOULDER_ALARMS_NAME = "v_blowmoulder_alarms", "Alarms (blow moulder)"
+BLOWMOULDER_TRENDS_ID, BLOWMOULDER_TRENDS_NAME = "v_blowmoulder_trends", "Trends (blow moulder)"
 GENERATED = (LINE_ID, MAIN_ID, ALARMS_ID, TRENDS_ID, TAGS_ID, SYRUP_TAGS_ID,
              SYRUP_LINE_ID, SYRUP_ALARMS_ID, SYRUP_TRENDS_ID, SYRUP_MAIN_ID, LABELER_TAGS_ID,
              LABELER_LINE_ID, LABELER_ALARMS_ID, LABELER_TRENDS_ID, LABELER_MAIN_ID, PACKER_TAGS_ID,
-             PACKER_LINE_ID, PACKER_ALARMS_ID, PACKER_TRENDS_ID, PACKER_MAIN_ID)
+             PACKER_LINE_ID, PACKER_ALARMS_ID, PACKER_TRENDS_ID, PACKER_MAIN_ID, BLOWMOULDER_TAGS_ID,
+             BLOWMOULDER_LINE_ID, BLOWMOULDER_ALARMS_ID, BLOWMOULDER_TRENDS_ID, BLOWMOULDER_MAIN_ID)
 NAV = ((LINE_ID, LINE_NAME), (MAIN_ID, MAIN_NAME), (SYRUP_MAIN_ID, SYRUP_MAIN_NAME),
-       (LABELER_MAIN_ID, LABELER_MAIN_NAME), (PACKER_MAIN_ID, PACKER_MAIN_NAME), (ALARMS_ID, ALARMS_NAME),
+       (LABELER_MAIN_ID, LABELER_MAIN_NAME), (PACKER_MAIN_ID, PACKER_MAIN_NAME),
+       (BLOWMOULDER_MAIN_ID, BLOWMOULDER_MAIN_NAME), (ALARMS_ID, ALARMS_NAME),
        (TRENDS_ID, TRENDS_NAME), (TAGS_ID, TAGS_NAME))  # side menu
 HEADER_KEY = {LINE_ID: "line", MAIN_ID: "main", ALARMS_ID: "alarms", TRENDS_ID: "trends",
               TAGS_ID: "tags", SYRUP_TAGS_ID: "syrup_tags", SYRUP_LINE_ID: "syrup_line",
@@ -72,7 +81,10 @@ HEADER_KEY = {LINE_ID: "line", MAIN_ID: "main", ALARMS_ID: "alarms", TRENDS_ID: 
               SYRUP_MAIN_ID: "syrup_main", LABELER_TAGS_ID: "labeler_tags", LABELER_LINE_ID: "labeler_line",
               LABELER_ALARMS_ID: "labeler_alarms", LABELER_TRENDS_ID: "labeler_trends",
               LABELER_MAIN_ID: "labeler_main", PACKER_TAGS_ID: "packer_tags", PACKER_LINE_ID: "packer_line",
-              PACKER_ALARMS_ID: "packer_alarms", PACKER_TRENDS_ID: "packer_trends", PACKER_MAIN_ID: "packer_main"}  # header id prefix per view
+              PACKER_ALARMS_ID: "packer_alarms", PACKER_TRENDS_ID: "packer_trends", PACKER_MAIN_ID: "packer_main",
+              BLOWMOULDER_TAGS_ID: "blowmoulder_tags", BLOWMOULDER_LINE_ID: "blowmoulder_line",
+              BLOWMOULDER_ALARMS_ID: "blowmoulder_alarms", BLOWMOULDER_TRENDS_ID: "blowmoulder_trends",
+              BLOWMOULDER_MAIN_ID: "blowmoulder_main"}  # header id prefix per view
 ALARM_PANEL = "[alarms]"  # side-menu target that opens FUXA's own alarm panel (active + history)
 
 
@@ -86,10 +98,15 @@ class MachineUi:
     alarms: tuple[str, ...]  # alarm bits in address order
     detail: str  # view the machine chip opens
     short: str = ""  # label of its row-2 picker button (76 px: "Syrup room" does not fit at 14 px bold)
+    chip: str = ""  # name in its row-1 chip, if shorter than the title (B2: "Blow moulder" does not fit)
 
     @property
     def pick_label(self) -> str:
         return self.short or self.title
+
+    @property
+    def chip_label(self) -> str:
+        return self.chip or self.title
 
 
 FILLER_UI = MachineUi(ft.FILLER, "Filler", "Filler PLC", STEP_NAMES, ALARM_NAMES, MAIN_ID)
@@ -99,26 +116,34 @@ LABELER_UI = MachineUi(ft.LABELER, "Labeler", "Labeler PLC", LABELER_STEP_NAMES,
                        LABELER_MAIN_ID)
 # The packer's chip shows the COLLATION step (Step); its WrapStep is on the Packer screen and the Line block.
 PACKER_UI = MachineUi(ft.PACKER, "Packer", "Packer PLC", PACKER_STEP_NAMES, PACKER_ALARM_NAMES, PACKER_MAIN_ID)
-UIS = (FILLER_UI, SYRUP_UI, LABELER_UI, PACKER_UI)
+# The blow moulder's chip shows the OVEN step (Step); its MouldStep goes on its screen and the Line block (B3 / B4).
+# Appended last: build order (decision 2026-11-27). The chip opens its screen (B3; its tag page until then).
+BLOWMOULDER_UI = MachineUi(ft.BLOWMOULDER, "Blow moulder", "Blow moulder PLC", BLOWMOULDER_STEP_NAMES,
+                           BLOWMOULDER_ALARM_NAMES, BLOWMOULDER_MAIN_ID, short="Moulder", chip="Moulder")
+UIS = (FILLER_UI, SYRUP_UI, LABELER_UI, PACKER_UI, BLOWMOULDER_UI)
 
 # The views shown once per machine: kind -> machine key -> view id (header nav and row-2 picker)
-SHARED = {"line": {"filler": LINE_ID, "syrup": SYRUP_LINE_ID, "labeler": LABELER_LINE_ID, "packer": PACKER_LINE_ID},
+SHARED = {"line": {"filler": LINE_ID, "syrup": SYRUP_LINE_ID, "labeler": LABELER_LINE_ID, "packer": PACKER_LINE_ID,
+                   "blowmoulder": BLOWMOULDER_LINE_ID},
           "alarms": {"filler": ALARMS_ID, "syrup": SYRUP_ALARMS_ID, "labeler": LABELER_ALARMS_ID,
-                     "packer": PACKER_ALARMS_ID},
+                     "packer": PACKER_ALARMS_ID, "blowmoulder": BLOWMOULDER_ALARMS_ID},
           "trends": {"filler": TRENDS_ID, "syrup": SYRUP_TRENDS_ID, "labeler": LABELER_TRENDS_ID,
-                     "packer": PACKER_TRENDS_ID}}
+                     "packer": PACKER_TRENDS_ID, "blowmoulder": BLOWMOULDER_TRENDS_ID}}
 KIND = {view_id: kind for kind, views in SHARED.items() for view_id in views.values()}
 # The machine in header row 2 of every view
 CONTEXT = {MAIN_ID: FILLER_UI, TAGS_ID: FILLER_UI, SYRUP_TAGS_ID: SYRUP_UI, SYRUP_MAIN_ID: SYRUP_UI,
            LABELER_TAGS_ID: LABELER_UI, LABELER_MAIN_ID: LABELER_UI,
-           PACKER_TAGS_ID: PACKER_UI, PACKER_MAIN_ID: PACKER_UI}
+           PACKER_TAGS_ID: PACKER_UI, PACKER_MAIN_ID: PACKER_UI,
+           BLOWMOULDER_TAGS_ID: BLOWMOULDER_UI, BLOWMOULDER_MAIN_ID: BLOWMOULDER_UI}
 CONTEXT |= {view_id: ui for views in SHARED.values() for ui in UIS for key, view_id in views.items()
             if key == ui.m.key}
 VIEW_NAMES = {LINE_ID: LINE_NAME, SYRUP_LINE_ID: SYRUP_LINE_NAME, ALARMS_ID: ALARMS_NAME,
               SYRUP_ALARMS_ID: SYRUP_ALARMS_NAME, TRENDS_ID: TRENDS_NAME, SYRUP_TRENDS_ID: SYRUP_TRENDS_NAME,
               LABELER_LINE_ID: LABELER_LINE_NAME, LABELER_ALARMS_ID: LABELER_ALARMS_NAME,
               LABELER_TRENDS_ID: LABELER_TRENDS_NAME, PACKER_LINE_ID: PACKER_LINE_NAME,
-              PACKER_ALARMS_ID: PACKER_ALARMS_NAME, PACKER_TRENDS_ID: PACKER_TRENDS_NAME}
+              PACKER_ALARMS_ID: PACKER_ALARMS_NAME, PACKER_TRENDS_ID: PACKER_TRENDS_NAME,
+              BLOWMOULDER_LINE_ID: BLOWMOULDER_LINE_NAME, BLOWMOULDER_ALARMS_ID: BLOWMOULDER_ALARMS_NAME,
+              BLOWMOULDER_TRENDS_ID: BLOWMOULDER_TRENDS_NAME}
 
 
 def shared_view(kind: str, ui: MachineUi) -> str:
@@ -141,7 +166,11 @@ ALARM_LABELS = {"Alm_IndexJam": "Index jam", "Alm_FillTimeout": "Fill timeout",
                 "Alm_GlueOverTemp": "Glue too hot", "Alm_GlueHeatTimeout": "Heat timeout",
                 "Alm_FilmFault": "Film fault", "Alm_PackJam": "Pack jam", "Alm_FilmEmpty": "Film empty",
                 "Alm_OvenOverTemp": "Oven too hot", "Alm_OvenHeatTimeout": "Heat timeout", "Alm_OvenJam": "Oven jam",
-                "Alm_AirflowLost": "Airflow lost", "Alm_WrapTimeout": "Wrap timeout"}
+                "Alm_AirflowLost": "Airflow lost", "Alm_WrapTimeout": "Wrap timeout",
+                "Alm_NoPreforms": "No preforms", "Alm_HandlingJam": "Handling jam", "Alm_MouldFault": "Mould fault",
+                "Alm_BlowFault": "Blow fault", "Alm_ExhaustFault": "Exhaust fault",
+                "Alm_PressureSensor": "Pressure sensor"}  # B2: the blow moulder shares OutfeedBlocked, CommLost,
+#                 OvenOverTemp ("Oven too hot"), OvenHeatTimeout and OverPressure with the other machines
 LINK_OK = 5  # FUXA connection status: 0 off, 3 warning, 5 connected
 NO_LINK = "#dedede"  # E-stop segment of a PLC FUXA is not connected to: unknown, neither OK nor pressed
 
@@ -156,22 +185,26 @@ MODE_WORDS = {0: "Stop – press Auto", 1: "Auto", 2: "Manual"}  # chip line 2 (
 NAV_BUTTONS = (("line", "Line"), ("alarms", "Alarms"), ("trends", "Trends"))
 
 # Header geometry (x from the left edge, see the module docstring)
-# Four machines (HMI P2, decision 2026-11-23): same height, narrower parts. Row 1: 16 + 4 x 176 + 3 x 8 = 744
-# | E-stop 752-972 (a segment per PLC, I17) | nav 980-1264. The PLC link cover covers the WHOLE chip (its
-# words would be stale) and the machine's name is drawn on top of it. Row 2: picker 16-268, commands
-# 276-452, mode 460-636, alarm chips 644-1260 (the packer has 10; labels on two lines).
-# Text widths measured in Firefox (sans-serif): line 1 name 14 bold <= 79 px + state 13 bold <= 53 px,
-# line 2 step 11 <= 85 px + mode 11 bold <= 40 px ("Stop – press Auto", 94 px, comes only with IDLE / FAULT:
-# Mode Stop sends every sequencer to IDLE): both fit the 156 px inside a chip.
+# Five machines (HMI B2, decision 2026-11-27): same height (96 px), narrower parts again (P2 had four).
+# Row 1: 16 + 5 x 148 + 4 x 8 = 788 | E-stop 796-1032 (a 44 px segment per PLC, I17) | nav 1040-1264. The PLC
+# link cover covers the WHOLE chip (its words would be stale) and the machine's name is drawn on top of it.
+# Row 2: picker 16-292 (12 px labels), commands 300-476, mode 484-660, alarm chips 668-1258 (the blow
+# moulder has 11; labels on two lines, at most 39.8 px).
+# Text widths measured in Firefox (sans-serif, 2026-11-27): line 1 name 13 bold <= 73.0 px ("Syrup room";
+# "Blow moulder" 85.8 does not fit, the chip says "Moulder") + state 12 bold <= 48.6 px; line 2 step 11
+# <= 85.1 px + mode 11 bold <= 37.9 px ("Stop – press Auto", 93.8 px, comes only with IDLE / FAULT <= 32.5 px:
+# Mode Stop sends every sequencer to IDLE): both fit the 128 px inside a chip. E-stop segment: name 10
+# <= 36.2 px, "OK" / "E-STOP" (10 bold, 37.1) / "no link" below it ("E-stop OK" is 45.8 px).
 ROW1_Y, ROW1_H = 10, 36  # chips and buttons of row 1 (the machine chips are 4 px taller)
 ROW2_Y, ROW2_H = 54, 32
-CHIP_X, CHIP_W, CHIP_GAP = 16, 176, 8  # machine chips
+CHIP_X, CHIP_W, CHIP_GAP = 16, 148, 8  # machine chips
 LINK_W = CHIP_W  # the link cover: the whole chip (state, step and mode words are stale without a link)
-ESTOP_X, ESTOP_SEG_W, ESTOP_GAP = 752, 52, 4  # one E-stop segment per PLC (I17): 752-972
-NAV_X, NAV_W, NAV_GAP = 980, 92, 4  # 980-1264
-PICK_X, PICK_W, PICK_GAP = 16, 60, 4  # row 2: machine box / picker, 16-268
-CMD_X, MODE_X, BTN_W, BTN_GAP = 276, 460, 56, 4  # 276-452, 460-636
-ALARM_X, ALARM_W, ALARM_GAP = 644, 58, 4  # up to 10 chips: 644-1260
+ESTOP_X, ESTOP_SEG_W, ESTOP_GAP = 796, 44, 4  # one E-stop segment per PLC (I17): 796-1032
+NAV_X, NAV_W, NAV_GAP = 1040, 72, 4  # 1040-1264
+PICK_X, PICK_W, PICK_GAP = 16, 52, 4  # row 2: machine box / picker, 16-292
+PICK_FONT = 12  # picker labels (FUXA's md-btn: no padding, 2 px margin; "Moulder" 14 bold = 54.5 px)
+CMD_X, MODE_X, BTN_W, BTN_GAP = 300, 484, 56, 4  # 300-476, 484-660
+ALARM_X, ALARM_W, ALARM_GAP = 668, 50, 4  # up to 11 chips: 668-1258
 
 T = ft.tag_id  # tag name -> FUXA tag id of the FILLER. A function that can draw another machine takes
 #                `m: ft.Machine` and shadows it locally with `T = m.tag_id` (one device per PLC, issue I11).
@@ -219,14 +252,14 @@ def machine_chip(b: Builder, p: str, ui: MachineUi, x: float, here: bool) -> Non
     b.add(fs.rect_ranges(f"{k}_chip", T("State"), x, ROW1_Y - 2, CHIP_W, ROW1_H + 4,
                          [fs.colour_range(v, v, c) for v, c in STATE_COLOURS.items()], default=GREY,
                          events=[fs.goto(ui.detail)]))
-    b.add(fs.enum_texts(f"{k}_state", T("State"), STATE_NAMES, right, 25, size=13, bold=True, anchor="end",
+    b.add(fs.enum_texts(f"{k}_state", T("State"), STATE_NAMES, right, 25, size=12, bold=True, anchor="end",
                         click_through=True))
     b.add(fs.enum_texts(f"{k}_step", T("Step"), ui.steps, x + 10, 42, size=11, click_through=True))
     b.add(fs.enum_texts(f"{k}_mode", T("ModeReq"), MODE_WORDS, right, 42, size=11, bold=True, anchor="end",
                         click_through=True))
     link_cover(b, k, ui, x + CHIP_W - LINK_W)  # after the words: it hides them when the link is lost
     # the name last: readable on the cover too (which PLC is lost)
-    b.add(fs.text(x + 10, 25, ui.title, size=14, bold=True, click_through=True, element_id=f"{k}_title"))
+    b.add(fs.text(x + 10, 25, ui.chip_label, size=13, bold=True, click_through=True, element_id=f"{k}_title"))
     if here:
         b.add(fs.rect(x, ROW1_Y + ROW1_H + 3, CHIP_W, 4, ACTIVE, rx=1))
 
@@ -250,8 +283,8 @@ def estop_chip(b: Builder, p: str) -> None:
         mid = x + ESTOP_SEG_W / 2
         b.add(fs.rect_ranges(k, e, x, ROW1_Y, ESTOP_SEG_W, ROW1_H,
                              [fs.colour_range(0, 0, RED), fs.colour_range(1, 1, NEUTRAL)], default=NEUTRAL))
-        b.add(fs.conditional_text(f"{k}_ok", e, 1, 1, mid, 40, "E-stop OK", size=10, anchor="middle"))
-        b.add(fs.conditional_text(f"{k}_on", e, 0, 0, mid, 40, "E-STOP", size=12, bold=True, color="#ffffff",
+        b.add(fs.conditional_text(f"{k}_ok", e, 1, 1, mid, 40, "OK", size=10, anchor="middle"))
+        b.add(fs.conditional_text(f"{k}_on", e, 0, 0, mid, 40, "E-STOP", size=10, bold=True, color="#ffffff",
                                   anchor="middle"))
         status = ui.m.status_tag_id
         b.add(fs.rect_ranges(f"{k}_link", status, x, ROW1_Y, ESTOP_SEG_W, ROW1_H,
@@ -273,9 +306,10 @@ def link_cover(b: Builder, k: str, ui: MachineUi, x: float) -> None:
                                 [fs.colour_range(0, 0, RED), fs.colour_range(1, LINK_OK - 1, YELLOW),
                                  fs.colour_range(LINK_OK, LINK_OK, "none")], default="none")
     b.add((no_click(svg), items))
-    b.add(fs.conditional_text(f"{k}_link_lost", status, 0, 0, right, 40, "PLC LOST", size=13, bold=True,
+    # 12 px on the baseline of line 2 (B2): at 13 px, 2 px higher, "PLC LOST" touched "Syrup room" in a 148 px chip
+    b.add(fs.conditional_text(f"{k}_link_lost", status, 0, 0, right, 42, "PLC LOST", size=12, bold=True,
                               color="#ffffff", anchor="end", click_through=True))
-    b.add(fs.conditional_text(f"{k}_link_slow", status, 1, LINK_OK - 1, right, 40, "PLC slow", size=13, bold=True,
+    b.add(fs.conditional_text(f"{k}_link_slow", status, 1, LINK_OK - 1, right, 42, "PLC slow", size=12, bold=True,
                               anchor="end", click_through=True))
 
 
@@ -292,7 +326,8 @@ def row2(b: Builder, p: str, ui: MachineUi, current: str) -> None:
             here = other is ui
             b.add(fs.button(f"{p}_pick_{other.m.key}", other.pick_label, PICK_X + i * (PICK_W + PICK_GAP), ROW2_Y,
                             PICK_W, ROW2_H, [] if here else [fs.goto(shared_view(kind, other))],
-                            background=ACTIVE if here else NEUTRAL, color="#ffffff" if here else TEXT))
+                            background=ACTIVE if here else NEUTRAL, color="#ffffff" if here else TEXT,
+                            font_size=PICK_FONT))
 
     # Commands (Cmd) and mode selector (ModeReq) of this machine
     for i, (label, number) in enumerate(CMD_BUTTONS):
@@ -313,14 +348,14 @@ def row2(b: Builder, p: str, ui: MachineUi, current: str) -> None:
                              [fs.colour_range(0, 0, NEUTRAL), fs.colour_range(1, 1, RED)], default=NEUTRAL,
                              events=[fs.goto(shared_view("alarms", ui))]))
         lines = alarm_label_lines(ALARM_LABELS[name])
-        for j, line in enumerate(lines):  # one line in the middle, or two (58 px chips, P2)
+        for j, line in enumerate(lines):  # one line in the middle, or two (50 px chips, B2)
             y = 74 if len(lines) == 1 else 67 + 12 * j
             b.add(fs.text(x + ALARM_W / 2, y, line, size=10, anchor="middle", click_through=True))
 
 
 def alarm_label_lines(label: str) -> tuple[str, ...]:
     """An alarm chip label on two lines: split at the first space, or after a hyphen ("Over-" / "pressure").
-    One word stays one line. Every part is at most ~45 px at 10 px (measured), the chip is 58 px."""
+    One word stays one line. Every part is at most 39.8 px at 10 px (measured), the chip is 50 px."""
     if " " in label:
         first, rest = label.split(" ", 1)
         return first, rest
@@ -1078,6 +1113,299 @@ def packer_view() -> dict:
     return fs.view(PACKER_MAIN_ID, PACKER_MAIN_NAME, W, H, b.parts, b.items)
 
 
+# --- Blow moulder screen (HMI B3) ----------------------------------------------------------
+BM = ft.BLOWMOULDER.tag_id  # blow moulder tag name -> FUXA tag id
+BM_TEMP_SCALE_C = 140  # preform temperature bar 0..140 degC
+BM_OVEN_MAX_C = 130  # PLC constant OvenMax 1300 (0.1 degC): over-temperature FAULT in every mode (state-diagram.md)
+BM_PRESS_SCALE_BAR = 45  # blow pressure bar 0..45 bar
+BM_MAX_BAR = 40  # PLC constant MaxPressure 400 (0.1 bar): over-pressure FAULT
+BM_EXHAUST_LIMIT_BAR = 0.5  # PLC constant ExhaustLimit 5 (0.1 bar): the mould may open below it
+BM_BAR_TOP, BM_BAR_H = 150, 170  # both panels' bars: y 150..320 (values and notes below them)
+PET = "#cfe3f2"  # a cold PET preform / an empty bottle (clear, slightly blue; the filler's rinsed colour)
+# Preform colour in the oven pocket from OvenTemp (degC, FUXA scales first): cold, warming, hot enough to
+# blow (from 90 degC: the lowest window edge is 95 - 10 = 85, the PLC's Oven_Ready lamp is the exact test),
+# over OvenMax. The ranges overlap at the edges so a fractional value never falls between two of them.
+PREFORM_TEMP_RANGES = [fs.colour_range(-100, 60, PET, MUTED), fs.colour_range(60, 90, "#f2d7a6", MUTED),
+                       fs.colour_range(90, BM_OVEN_MAX_C, HEATER_ON, MUTED),
+                       fs.colour_range(BM_OVEN_MAX_C, 999, RED, "#a00000")]
+# IR lamps glow in 4 steps of LampPower (%, the analog output %QW0)
+LAMP_GLOW_RANGES = [fs.colour_range(0, 0, "#9e9e9e"), fs.colour_range(1, 33, "#f4d29c"),
+                    fs.colour_range(34, 66, "#f0a64a"), fs.colour_range(67, 100, HEATER_ON)]
+PRE_BLOW, HIGH_BLOW, EXHAUST_AIR = "#9ec9ea", "#3b78c2", "#ffffff"  # air lines while their valve is open
+# Anim_Mould codes (simulator, %MW72) -> a word under the mould
+MOULD_WORDS = {bm.MOULD_EMPTY: "empty", bm.MOULD_PREFORM: "preform", bm.MOULD_STRETCHED: "stretched",
+               bm.MOULD_BOTTLE: "bottle"}
+# Setpoints: (label, tag, unit, min, max) in the units FUXA shows (degC / bar scaled from the PLC's 0.1).
+# Decided 2026-11-27 (HMI plan answer 4, B3): every legal combination heats a preform into its window and
+# blows a good bottle; H14 checks each rule by name against the PLC constants and the simulator's models:
+#   setpoint + window <= 115 + 10 = 125 degC < OvenMax 130: the window never reaches the over-temperature;
+#   the P controller settles inside the window at every corner (offset (P_eq - Bias) / Kp degC, P_eq from
+#   the lamp model; Kp >= 8 and Bias <= 50 with a window >= 5 degC) and is hot well inside HeatTimeout 15 s;
+#   Kp <= 30 keeps Kp x ErrMax (1000) inside INT;
+#   BlowSetpoint 30-38 bar: >= BLOWN_BAR 30 (a good bottle; the io-list's 25 would blow half bottles),
+#   below the high-blow regulator 39 bar and MaxPressure 40.
+# The PLC defaults (105 / 5 degC, Kp 10, Bias 0, 35 bar) lie inside every range.
+BLOWMOULDER_SETPOINTS = (
+    ("Preform temp.", "OvenSetpoint", "°C", 95, 115),
+    ("Ready window ±", "OvenBand", "°C", 5, 10),
+    ("Gain Kp", "Kp", "%/°C", 8, 30),
+    ("Bias", "Bias", "%", 0, 50),
+    ("Blow pressure", "BlowSetpoint", "bar", 30, 38),
+)
+# 6 hold-to-run buttons + the mould, which the PLC turns into a toggle (each click closes / opens; the HMI
+# still writes 1 on press and 0 on release, as the labeler's bell)
+BLOWMOULDER_MANUAL_BUTTONS = (("Hopper", "Man_HopperFeed"), ("Loader", "Man_Loader"), ("Gripper", "Man_Gripper"),
+                              ("Arm", "Man_Arm"), ("Mould ⇄", "Man_MouldClose"), ("Rod", "Man_Rod"),
+                              ("Ejector", "Man_Ejector"))
+# Lamps under the process, one column per part (x = the part above it). Every sensor, output and conditioned
+# bit has a lamp (Starved and Jog_Block in the values panel); H14 checks it.
+BLOWMOULDER_LAMP_COLUMNS = (
+    (16, (("HopperFeed", "hopper feed"), ("Hopper_Empty", "hopper empty"), ("Preform_Low", "preforms low"),
+          ("Preform_At_Loader", "preform at loader"), ("Loader", "loader"))),
+    (146, (("Preform_In_Oven", "preform in oven"), ("Lamps_On", "lamps on"), ("Oven_Ready", "in the window"),
+           ("Preform_Hot", "preform hot"))),
+    (276, (("Gripper", "gripper closed"), ("ArmToMould", "arm to mould"), ("Arm_At_Oven", "arm at oven"),
+           ("Arm_At_Mould", "arm at mould"), ("Bottle_In_Mould", "in the mould"))),
+    (406, (("MouldClose", "mould close"), ("Mould_Closed", "mould closed"), ("Mould_Open", "mould open"),
+           ("Rod_Up", "rod up"), ("Rod_Down", "rod down"))),
+    (536, (("StretchRod", "stretch rod"), ("PreBlowValve", "pre-blow"), ("HighBlowValve", "high blow"),
+           ("ExhaustValve", "exhaust"), ("Pressure_Reached", "pressure reached"))),
+    (666, (("Pressure_Safe", "pressure safe"), ("Ejector", "ejector"), ("Bottle_Ejected", "bottle out"),
+           ("C1_Full", "C1 full"), ("Outfeed_Full", "outfeed full"))),
+)
+
+
+def bm_show(element_id: str, tag: str, x: float, y: float, w: float, h: float, colour: str, on: int = 1,
+            stroke: str = MUTED, tag_id: str | None = None) -> fs.Shape:
+    """A part drawn only while its tag has the value `on` (transparent otherwise), e.g. the arm head while
+    Arm_At_Mould is TRUE. Between its two end sensors a part is drawn nowhere: moving."""
+    others = [fs.colour_range(v, v, "none", "none") for v in (0, 1) if v != on]
+    return fs.rect_ranges(element_id, tag_id or BM(tag), x, y, w, h,
+                          [fs.colour_range(on, on, colour, stroke), *others], default="none")
+
+
+def blowmoulder_process(b: Builder) -> None:
+    """Hopper -> loader -> oven pocket with the IR lamps -> transfer arm -> mould with the stretch rod and the
+    three air lines -> ejector -> the start of C1; a lamp column under every part."""
+    m = ft.BLOWMOULDER
+    b.add(fs.text(16, 128, "Process", size=15, bold=True))
+    b.add(f'<circle cx="96" cy="123" r="6" fill="{LAMP_ON}" stroke="{TEXT}" stroke-width="1.5"/>')  # legend
+    b.add(fs.text(108, 127, "ON", size=12, color=MUTED))
+    b.add(fs.text(140, 127, "A part drawn nowhere between its two end positions is moving.", size=12, color=MUTED))
+    belt = "#555555"
+    # hopper: fill level from Anim_Hopper (preforms, the PLC only has low / empty); the chute runs with HopperFeed
+    b.add(fs.text(20, 158, "hopper", size=12, color=MUTED))
+    b.add(fs.progress("bm_hopper", BM("Anim_Hopper"), 24, 166, 52, 70, 0, config.HOPPER_PREFORMS, PET, "#e2e2e2"))
+    b.add(fs.rect(22, 164, 56, 74, "none", rx=2, stroke=belt))
+    b.add(fs.value("val_bm_Anim_Hopper", BM("Anim_Hopper"), 76, 256, size=13))
+    b.add(fs.text(80, 256, "pcs", size=11, color=MUTED))
+    b.add(fs.rect_ranges("bm_chute", BM("HopperFeed"), 76, 228, 34, 6,
+                         [fs.colour_range(0, 0, "#9e9e9e"), fs.colour_range(1, 1, LAMP_ON, TEXT)], default="#9e9e9e"))
+    # loader place: the waiting preform; the loader pusher left of it, white while its valve is ON
+    b.add(bm_show("bm_at_loader", "Preform_At_Loader", 116, 236, 12, 30, PET))
+    b.add(fs.rect_ranges("bm_loader", BM("Loader"), 104, 270, 34, 6,
+                         [fs.colour_range(0, 0, "#9e9e9e"), fs.colour_range(1, 1, LAMP_ON, TEXT)], default="#9e9e9e"))
+    # oven: housing, IR lamps left and right of the pocket glowing with LampPower, the preform coloured by OvenTemp
+    b.add(fs.text(210, 145, "Oven", size=13, bold=True, anchor="middle"))
+    b.add(fs.rect(150, 150, 120, 130, "#d0d0d0", rx=4, stroke="#8a8a8a"))
+    for k, x in enumerate((160, 250)):
+        b.add(fs.rect_ranges(f"bm_lamp{k}", BM("LampPower"), x, 160, 10, 110, LAMP_GLOW_RANGES, default="#9e9e9e"))
+    b.add(fs.rect_ranges("bm_pocket_preform", BM("OvenTemp"), 200, 196, 20, 70, PREFORM_TEMP_RANGES, default=PET))
+    # cover over the preform while the pocket is empty (OvenTemp then shows the pocket wall)
+    b.add(fs.rect_ranges("bm_pocket_empty", BM("Preform_In_Oven"), 198, 194, 24, 74,
+                         [fs.colour_range(0, 0, "#d0d0d0", "#d0d0d0"), fs.colour_range(1, 1, "none", "none")],
+                         default="#d0d0d0"))
+    b.add(fs.value("val_bm_pocket_temp", BM("OvenTemp"), 236, 296, size=12))
+    b.add(fs.text(240, 296, "°C", size=11, color=MUTED))
+    # transfer arm: a track from above the pocket into the mould; the head at either end while its sensor is ON,
+    # the preform it carries in the middle (Anim_Arm: the gripper really holds one)
+    b.add(fs.text(338, 158, "transfer arm", size=12, color=MUTED, anchor="middle"))
+    b.add(fs.rect(206, 170, 264, 4, "#9e9e9e", rx=1))
+    b.add(bm_show("bm_arm_home", "Arm_At_Oven", 202, 174, 16, 16, belt))
+    b.add(bm_show("bm_arm_mould", "Arm_At_Mould", 456, 174, 16, 16, belt))
+    b.add(bm_show("bm_arm_preform", "Anim_Arm", 332, 180, 12, 30, PET))
+    b.add(fs.conditional_text("bm_arm_word", BM("Anim_Arm"), 1, 1, 338, 228, "carries a preform", size=11,
+                              color=MUTED, anchor="middle"))
+    # mould: the halves closed (together) or open (apart), the content from Anim_Mould, the stretch rod above
+    b.add(fs.text(464, 145, "Mould", size=13, bold=True, anchor="middle"))
+    b.add(fs.rect(430, 196, 68, 80, "#e2e2e2", rx=2, stroke="#b0b0b0"))  # the mould's place
+    b.add(bm_show("bm_half_l_closed", "Mould_Closed", 434, 200, 28, 72, "#8a8a8a", stroke=belt))
+    b.add(bm_show("bm_half_r_closed", "Mould_Closed", 466, 200, 28, 72, "#8a8a8a", stroke=belt))
+    b.add(bm_show("bm_half_l_open", "Mould_Open", 410, 200, 18, 72, "#8a8a8a", stroke=belt))
+    b.add(bm_show("bm_half_r_open", "Mould_Open", 500, 200, 18, 72, "#8a8a8a", stroke=belt))
+    for code, (x, y, w, h) in ((bm.MOULD_PREFORM, (458, 222, 12, 40)), (bm.MOULD_STRETCHED, (458, 206, 12, 62)),
+                               (bm.MOULD_BOTTLE, (446, 204, 36, 66))):
+        others = [fs.colour_range(c, c, "none", "none") for c in MOULD_WORDS if c != code]
+        b.add(fs.rect_ranges(f"bm_mould_{MOULD_WORDS[code]}", BM("Anim_Mould"), x, y, w, h,
+                             [fs.colour_range(code, code, PET, MUTED), *others], default="none"))
+    b.add(fs.enum_texts("bm_mould_word", BM("Anim_Mould"), MOULD_WORDS, 464, 292, size=11, color=MUTED,
+                        anchor="middle"))
+    b.add(bm_show("bm_rod_up", "Rod_Up", 462, 160, 4, 30, TEXT, stroke=TEXT))
+    b.add(bm_show("bm_rod_down", "Rod_Down", 462, 160, 4, 104, TEXT, stroke=TEXT))
+    # air: pre-blow, high blow and exhaust lines into the mould, coloured while their valve is open
+    for k, (tag, colour, label) in enumerate((("PreBlowValve", PRE_BLOW, "pre-blow 8 bar"),
+                                              ("HighBlowValve", HIGH_BLOW, "high blow"),
+                                              ("ExhaustValve", EXHAUST_AIR, "exhaust (vent)"))):
+        y = 206 + k * 22
+        pipe(b, f"bm_air_{tag}", tag, colour, 520, y, 40, 6, m)
+        b.add(fs.text(566, y + 7, label, size=11, color=MUTED))
+    b.add(fs.text(566, 286, "normally open", size=11, color=MUTED))
+    # ejector and the start of C1 (bits 0-3 of the FILLER's Anim_C1, its rollers on the filler's ConveyerMotor1:
+    # the filler drives C1)
+    b.add(fs.rect_ranges("bm_ejector", BM("Ejector"), 664, 196, 8, 60,
+                         [fs.colour_range(0, 0, "#9e9e9e"), fs.colour_range(1, 1, LAMP_ON, TEXT)], default="#9e9e9e"))
+    b.add(fs.text(686, 186, "C1 (filler)", size=12, color=MUTED))
+    for k in range(4):
+        b.add(fs.rect_ranges(f"bm_c1_slot{k}", T("Anim_C1"), 682 + k * 28, 214, 20, 46,
+                             [fs.colour_range(0, 0, BG), fs.colour_range(1, 1, "#ffffff", "#555555")],
+                             default=BG, bitmask=1 << k))
+    b.add(fs.rect(678, 262, 116, 8, belt, rx=2))
+    for k, cx in enumerate((696, 776)):
+        b.add(fs.roller(f"bm_c1_roller{k}", cx, 280, 7, T("ConveyerMotor1")))
+    # lamps: one column per part
+    for x, lamps in BLOWMOULDER_LAMP_COLUMNS:
+        for k, (tag, label) in enumerate(lamps):
+            lamp(b, tag, x + 8, 310 + k * 20, label, m)
+
+
+def blowmoulder_lamps_panel(b: Builder) -> None:
+    """The P controller: preform temperature against setpoint and OvenMax, demand (Lamp_Calc) and output
+    (LampPower, the analog output %QW0) side by side, the error that drives them."""
+    x = 812
+    b.add(fs.rect(x - 4, 106, 228, 296, "#dcdcdc", rx=6))
+    b.add(fs.text(x + 8, 128, "Lamps (P controller)", size=14, bold=True))
+    bx = x + 34
+    b.add(fs.progress("bm_oven_temp", BM("OvenTemp"), bx, BM_BAR_TOP, 34, BM_BAR_H, 0, BM_TEMP_SCALE_C, HEATER_ON))
+    b.add(fs.progress("bm_oven_setpoint", BM("OvenSetpoint"), bx + 38, BM_BAR_TOP, 8, BM_BAR_H, 0, BM_TEMP_SCALE_C,
+                      "#8a8a8a"))
+    b.add(fs.text(bx - 4, BM_BAR_TOP + BM_BAR_H, "0", size=11, color=MUTED, anchor="end"))
+    y = BM_BAR_TOP + BM_BAR_H * (1 - BM_OVEN_MAX_C / BM_TEMP_SCALE_C)
+    b.add(fs.rect(bx - 4, y - 1, 54, 2, RED, rx=0, element_id="bm_oven_max_tick"))
+    b.add(fs.text(bx - 6, y + 4, f"{BM_OVEN_MAX_C}", size=11, color="#a00000", anchor="end"))
+    b.add(fs.text(bx + 23, BM_BAR_TOP + BM_BAR_H + 16, "°C", size=11, color=MUTED, anchor="middle"))
+    # demand and output, 0..100 %
+    for k, (bar, tag, colour) in enumerate((("bm_lamp_calc", "Lamp_Calc", "#8a8a8a"),
+                                            ("bm_lamp_power", "LampPower", HEATER_ON))):
+        b.add(fs.progress(bar, BM(tag), x + 112 + k * 30, BM_BAR_TOP, 22, BM_BAR_H, 0, 100, colour))
+    b.add(fs.text(x + 107, BM_BAR_TOP + 10, "100", size=11, color=MUTED, anchor="end"))
+    b.add(fs.text(x + 138, BM_BAR_TOP + BM_BAR_H + 16, "% asked / out", size=11, color=MUTED, anchor="middle"))
+    rows = (("Preform", "OvenTemp", "°C"), ("Error", "OvenError", "°C"), ("Asked", "Lamp_Calc", "%"),
+            ("Lamps", "LampPower", "%"))
+    for k, (label, tag, unit) in enumerate(rows):
+        yy = BM_BAR_TOP + BM_BAR_H + 36 + (k // 2) * 18
+        cx = x + 8 + (k % 2) * 110
+        b.add(fs.text(cx, yy, label, size=11))
+        b.add(fs.value(f"val_bm_{tag}", BM(tag), cx + 80, yy, size=12))
+        b.add(fs.text(cx + 83, yy, unit, size=10, color=MUTED))
+    b.add(fs.text(x + 8, 394, f"0–{BM_TEMP_SCALE_C} °C · red = max (FAULT) · grey = setp.", size=10, color=MUTED))
+
+
+def blowmoulder_blow_panel(b: Builder) -> None:
+    """Blow pressure: the scaled value as a bar with ExhaustLimit, BlowSetpoint and MaxPressure, the raw
+    transducer counts beside it (0-27648 = 0-40 bar, below 0 = wire break)."""
+    x = 1044
+    b.add(fs.rect(x - 4, 106, 224, 296, "#dcdcdc", rx=6))
+    b.add(fs.text(x + 8, 128, "Blow pressure", size=14, bold=True))
+    bx = x + 34
+    b.add(fs.progress("bm_pressure", BM("BlowPressure"), bx, BM_BAR_TOP, 34, BM_BAR_H, 0, BM_PRESS_SCALE_BAR, HIGH_BLOW))
+    b.add(fs.progress("bm_blow_setpoint", BM("BlowSetpoint"), bx + 38, BM_BAR_TOP, 8, BM_BAR_H, 0, BM_PRESS_SCALE_BAR,
+                      "#8a8a8a"))
+    b.add(fs.text(bx - 4, BM_BAR_TOP + 10, f"{BM_PRESS_SCALE_BAR}", size=11, color=MUTED, anchor="end"))
+    b.add(fs.text(bx - 4, BM_BAR_TOP + BM_BAR_H, "0", size=11, color=MUTED, anchor="end"))
+    for element_id, bar, colour, label in (("bm_max_pressure_tick", BM_MAX_BAR, RED, f"max {BM_MAX_BAR}"),
+                                           ("bm_exhaust_limit_tick", BM_EXHAUST_LIMIT_BAR, TEXT, "open < 0.5")):
+        y = BM_BAR_TOP + BM_BAR_H * (1 - bar / BM_PRESS_SCALE_BAR)
+        b.add(fs.rect(bx - 4, y - 1, 54, 2, colour, rx=0, element_id=element_id))
+        b.add(fs.text(bx + 54, y + (4 if bar > 1 else -2), label, size=10,
+                      color="#a00000" if colour == RED else MUTED))
+    b.add(fs.text(bx + 23, BM_BAR_TOP + BM_BAR_H + 16, "bar", size=11, color=MUTED, anchor="middle"))
+    rows = (("Pressure", "BlowPressure", "bar"), ("Transducer", "BlowPressure_Raw", "counts"))
+    for k, (label, tag, unit) in enumerate(rows):
+        yy = BM_BAR_TOP + BM_BAR_H + 32 + k * 16
+        b.add(fs.text(x + 8, yy, label, size=11))
+        b.add(fs.value(f"val_bm_{tag}", BM(tag), x + 130, yy, size=12))
+        b.add(fs.text(x + 134, yy, unit, size=10, color=MUTED))
+    b.add(fs.text(x + 8, 386, "grey = setpoint · 0–27648 counts = 0–40 bar", size=10, color=MUTED))
+    b.add(fs.text(x + 8, 398, "counts below 0 = wire break (FAULT)", size=10, color=MUTED))
+
+
+def blowmoulder_values(b: Builder) -> None:
+    """Both step words, the bottle counter with its own reset, the preforms left."""
+    x, right = 20, 400
+    b.add(fs.rect(x - 4, 410, 404, 290, "#dcdcdc", rx=6))
+    b.add(fs.text(x + 12, 436, "Blow moulding", size=15, bold=True))
+    b.add(fs.text(x + 12, 466, "Oven station", size=13))
+    b.add(fs.enum_texts("bm_step", BM("Step"), BLOWMOULDER_STEP_NAMES, right, 466, size=14, bold=True, anchor="end"))
+    b.add(fs.text(x + 12, 492, "Mould station", size=13))
+    b.add(fs.enum_texts("bm_mould_step", BM("MouldStep"), BLOWMOULDER_MOULD_STEP_NAMES, right, 492, size=14,
+                        bold=True, anchor="end"))
+    b.add(fs.text(x + 12, 522, "Preforms in the hopper", size=13))
+    b.add(fs.value("val_bm_hopper", BM("Anim_Hopper"), x + 250, 522, size=15))
+    b.add(fs.text(x + 256, 522, "(simulator)", size=11, color=MUTED))
+    b.add(fs.text(x + 12, 556, "Bottles made", size=13))
+    b.add(fs.value("val_bm_BottleCount", BM("BottleCount"), x + 250, 556, size=15))
+    # one write per click (I13): Cmd = 4, the PLC zeroes BottleCount and clears Cmd
+    b.add(fs.button("bm_reset_counter", "Reset counter", x + 262, 536, 124, 28,
+                    [fs.set_value(BM("Cmd"), RESET_COUNTER)], background=NEUTRAL))
+    lamp(b, "Starved", x + 20, 590, "starved (no preform 2 s, mould waits)", ft.BLOWMOULDER)
+    lamp(b, "Jog_Block", x + 20, 614, "manual blocked (jog watchdog)", ft.BLOWMOULDER)
+    for k, line in enumerate(("The two stations run in parallel: the oven heats the next",
+                              "preform while the mould stretches and blows this one.",
+                              "Reset in the header clears alarms, keeps the count.")):
+        b.add(fs.text(x + 12, 646 + k * 17, line, size=11, color=MUTED))
+
+
+def blowmoulder_setpoints(b: Builder) -> None:
+    x = 436
+    b.add(fs.rect(x - 4, 410, 404, 290, "#dcdcdc", rx=6))
+    b.add(fs.text(x + 12, 436, "Setpoints", size=15, bold=True))
+    m = ft.BLOWMOULDER
+    for k, (label, tag, unit, lo, hi) in enumerate(BLOWMOULDER_SETPOINTS):
+        y = 470 + k * 36
+        d = decimals(tag, m)
+        b.add(fs.text(x + 12, y, label, size=13))
+        b.add(fs.number_input(f"in_bm_{tag}", BM(tag), x + 132, y - 21, 76, 30, lo, hi, step="any" if d else None))
+        b.add(fs.text(x + 214, y, unit, size=13))
+        b.add(fs.text(x + 262, y, f"{lo:g}–{hi:g}", size=11, color=MUTED))
+    for k, line in enumerate((
+        "Type a value, press Enter; outside the range it is refused.",
+        "Lamps = Bias + Kp · error / 10 (%): with Bias 0 the preform",
+        "settles a little below the setpoint – Bias ≈ 30 % removes it.",
+    )):
+        b.add(fs.text(x + 12, 654 + k * 15, line, size=11, color=MUTED))
+
+
+def blowmoulder_manual(b: Builder) -> None:
+    x = 852
+    b.add(fs.rect(x - 4, 410, 416, 290, "#dcdcdc", rx=6))
+    b.add(fs.text(x + 8, 436, "Manual (hold to run, Mould: click)", size=15, bold=True))
+    b.add(fs.conditional_text("bm_manual_hint", BM("ModeReq"), 0, MANUAL - 1, x + 8, 480,
+                              "The buttons appear in Manual mode.", size=13, color=MUTED))
+    for i, (label, tag) in enumerate(BLOWMOULDER_MANUAL_BUTTONS):
+        bx, by = x + 4 + (i % 4) * 102, 450 + (i // 4) * 52
+        b.add(fs.hold_button(f"bm_{tag}", label, bx, by, 98, 46, BM(tag), BM("ModeReq"), MANUAL, MANUAL))
+    b.add(fs.conditional_text("bm_manual_blocked", BM("Jog_Block"), 1, 1, x + 8, 572,
+                              "Blocked: a button held > 10 s. Release all.", size=12, bold=True, color="#a00000"))
+    for k, line in enumerate(("Interlocks (the PLC, also in Manual):",
+                              "loader: pocket empty · arm: mould open, rod up, ejector home",
+                              "mould closes with the arm home; opens only below 0.5 bar, rod up",
+                              "rod: mould closed · ejector: mould open, arm home, C1 not full",
+                              "lamps and blow valves: Auto only, no button")):
+        b.add(fs.text(x + 8, 596 + k * 17, line, size=12, color=TEXT if k == 0 else MUTED))
+
+
+def blowmoulder_view() -> dict:
+    b = Builder()
+    header(b, HEADER_KEY[BLOWMOULDER_MAIN_ID], BLOWMOULDER_MAIN_ID)
+    blowmoulder_process(b)
+    blowmoulder_lamps_panel(b)
+    blowmoulder_blow_panel(b)
+    blowmoulder_values(b)
+    blowmoulder_setpoints(b)
+    blowmoulder_manual(b)
+    return fs.view(BLOWMOULDER_MAIN_ID, BLOWMOULDER_MAIN_NAME, W, H, b.parts, b.items)
+
+
 # --- Line overview (stage 4; syrup room block S4) ---------------------------------
 # Report 8.3: FUXA polls every 200 ms, too slow for smooth motion, so a conveyor is 8 slots and
 # the simulator writes one bit per slot (Anim_C1/C2, bit 0 = entry ... bit 7 = exit). Each slot is
@@ -1095,6 +1423,9 @@ LABELER_X, LABELER_W, C3_LINE_X = 836, 160, 1012
 # The packer (HMI P4) sits under the end of C3 (decision 2026-11-23: the row is full), a grey chute from C3's
 # end down to it; the palletizer stand-in left of it (the packs leave the packer to the left, the line bends)
 PACKER_X, PACKER_Y, PACKER_W, PACKER_H = 1084, 446, 180, 180
+# blow moulder (B4): above the start of C1, between the title and C1's label, left of the syrup room block
+BLOWMOULDER_X, BLOWMOULDER_Y, BLOWMOULDER_W, BLOWMOULDER_H = 16, 140, 324, 116
+C1_CHUTE_X = 92  # the chute from the blow moulder down to the left end of C1 (its entry)
 PALLETIZER_X, PALLETIZER_Y, PALLETIZER_W, PALLETIZER_H = 960, 530, 112, 72
 
 
@@ -1157,16 +1488,34 @@ def machine_block(b: Builder, key: str, x: float, y: float, w: float, h: float, 
 
 def line_view(view_id: str = LINE_ID) -> dict:
     """The line overview; view_id picks the machine of header row 2 (same body for every machine).
-    Real machines (filler, syrup room since S4, labeler since L4, packer since P4) are blocks coloured by their
-    State; a click opens their screen. Machines not built (blow moulder, palletizer) are grey stand-ins.
-    One row, left to right (decision 2026-11-19): blow moulder 16-96 | C1 108-348 | filler 364-564 with the
-    syrup room above it | C2 580-820 | labeler 836-996 | C3 1012-1252; the packer under the end of C3
-    (1084-1264, P4) and the palletizer stand-in left of it."""
+    Real machines (filler, syrup room since S4, labeler since L4, packer since P4, blow moulder since B4) are
+    blocks coloured by their State; a click opens their screen. The palletizer (not built) is a grey stand-in.
+    One row, left to right (decision 2026-11-19): C1 108-348 | filler 364-564 with the syrup room above it |
+    C2 580-820 | labeler 836-996 | C3 1012-1252; the blow moulder above the start of C1 (16-340, B4) with a
+    chute down to C1's entry; the packer under the end of C3 (1084-1264, P4) and the palletizer stand-in
+    left of it."""
     b = Builder()
     header(b, HEADER_KEY[view_id], view_id)
     b.add(fs.text(16, 128, "Line overview", size=15, bold=True))
-    # blow moulder (stand-in) -> C1
-    standin_block(b, 16, 300, 80, 100, ("Blow", "moulder", "simulated"))
+    # blow moulder (B4): the real blow moulder PLC as a block above the start of C1, coloured by its State, with
+    # both steps (oven, mould), the preform temperature, the blow pressure and the preforms left; click opens its
+    # screen. A grey chute from it down to the left end of C1: the bottles drop onto C1's entry.
+    bx, by, bw, bh = BLOWMOULDER_X, BLOWMOULDER_Y, BLOWMOULDER_W, BLOWMOULDER_H
+    b.add(fs.rect(C1_CHUTE_X, by + bh, 10, BELT_Y + 10 - by - bh, STANDIN, rx=0, element_id="c1_chute"))
+    machine_block(b, "blowmoulder", bx, by, bw, bh, "Blow moulder", BLOWMOULDER_MAIN_ID, ft.BLOWMOULDER)
+    for label, lx, prefix, tag, names in (("Oven", bx + 12, "blowmoulder_step_line", "Step", BLOWMOULDER_STEP_NAMES),
+                                          ("Mould", bx + 160, "blowmoulder_mould_line", "MouldStep",
+                                           BLOWMOULDER_MOULD_STEP_NAMES)):
+        b.add(fs.text(lx, by + 70, label, size=12, click_through=True))
+        b.add(fs.enum_texts(prefix, BM(tag), names, lx + 46, by + 70, size=13, bold=True, click_through=True))
+    # (label x, value right edge): "Preform 105.3 °C · Blow 35.0 bar · Hopper 1000 pcs" fits the 324 px block
+    for label, lx, vx, value_id, tag, unit in (("Preform", bx + 12, bx + 96, "line_preform", "OvenTemp", "°C"),
+                                               ("Blow", bx + 124, bx + 194, "line_blow", "BlowPressure", "bar"),
+                                               ("Hopper", bx + 218, bx + 298, "line_hopper", "Anim_Hopper", "pcs")):
+        b.add(fs.text(lx, by + 92, label, size=12, click_through=True))
+        svg, items = fs.value(value_id, BM(tag), vx, by + 92, size=13)
+        b.add((click_through(svg), items))
+        b.add(fs.text(vx + 4, by + 92, unit, size=11, click_through=True))
     conveyor(b, "c1", C1_X, "C1 infeed", "Anim_C1", "ConveyerMotor1", "#ffffff")
     lamp(b, "S2", C1_X + 8 * SLOT_PITCH - 40, BELT_Y + 56, "S2")
     # filler: coloured block, mini pockets, index belt rollers
@@ -1244,6 +1593,8 @@ def line_view(view_id: str = LINE_ID) -> dict:
     b.add(fs.value("line_labeler_goodcount", L("GoodCount"), 330, 500, size=16))
     b.add(fs.text(370, 500, "Packs", size=14))
     b.add(fs.value("line_packer_packcount", P("PackCount"), 460, 500, size=16))
+    b.add(fs.text(500, 500, "Blown", size=14))
+    b.add(fs.value("line_blowmoulder_bottlecount", BM("BottleCount"), 600, 500, size=16))
     b.add(fs.rect(16, 540, 14, 24, "#ffffff", rx=2, stroke="#333333"))
     b.add(fs.text(38, 557, "bottle on a belt (one per slot; the simulator writes the slot bits)", size=12, color=MUTED))
     b.add(fs.roller("legend_roller", 23, 590, 8, None))
@@ -1315,13 +1666,37 @@ PACKER_ALARMS = {
     # FUXA-only warning straight on the sensor bit (packer decision 2026-11-21, as the labeler's Roll_Low)
     "Film_Low": ("low", "Film roll low: prepare the next roll (warning)"),
 }
+# Causes: docs/blowmoulder/io-list.md + state-diagram.md (MoveTimeout 3 s, HeatTimeout 15 s, BlowTimeout 2 s,
+# ExhaustTimeout 3 s, OvenMax 130.0 degC, MaxPressure 40.0 bar, ExhaustLimit 0.5 bar, RawMin / RawMax).
+# NoPreforms is not latched (Starved, clears after a refill). The three %MX7 bits are alarms like the others.
+# Dict order: %MX5.0-5.7, %MX7.0-7.2, then the sensor warning (HMI B5).
+BLOWMOULDER_ALARMS = {
+    "Alm_NoPreforms": ("low", "No preforms: hopper empty, the oven waits (warning, Starved; clears after a refill)"),
+    "Alm_HandlingJam": ("highhigh", "Handling jam: loader, transfer arm or ejector not at its sensor within 3 s "
+                                    "(FAULT)"),
+    "Alm_OutfeedBlocked": ("low", "Outfeed blocked longer than 2 min: C1 full (warning, no FAULT)"),
+    "Alm_CommLost": ("high", "Plant heartbeat lost for 3 s (simulator link)"),
+    "Alm_MouldFault": ("highhigh", "Mould fault: mould or stretch rod not at its sensor within 3 s (FAULT)"),
+    "Alm_OvenOverTemp": ("highhigh", "Preform over-temperature: 130 °C reached, lamps off (FAULT in every mode; "
+                                     "Reset below 130 °C)"),
+    "Alm_OvenHeatTimeout": ("highhigh", "Heat-up timeout: preform not hot within 15 s of HEAT (lamps failed, FAULT)"),
+    "Alm_BlowFault": ("highhigh", "Blow fault: blow pressure not reached within 2 s of BLOW (air low, leak, FAULT)"),
+    "Alm_ExhaustFault": ("highhigh", "Exhaust fault: not below 0.5 bar within 3 s of EXHAUST (FAULT; the mould "
+                                     "stays closed)"),
+    "Alm_OverPressure": ("highhigh", "Over-pressure: blow pressure ≥ 40 bar, high blow off (regulator failed, FAULT)"),
+    "Alm_PressureSensor": ("highhigh", "Pressure sensor fault: wire break or over range (FAULT; mould stays closed, "
+                                       "Reset after repair)"),
+    # FUXA-only warning straight on the sensor bit (decision 2026-11-24, as the packer's Film_Low)
+    "Preform_Low": ("low", "Preforms low in the hopper: refill soon (warning)"),
+}
 # A row of the active alarm list holds one line: the Alarm column (680 px, alarms_view) fits about 113
 # characters of FUXA's table font (measured 5.8 px per character, P7). Longer texts wrap onto the next row.
 ALARM_TEXT_MAX = 110
 # Warnings on sensor bits: FUXA alarms, but no header chip (row 2 is full with the PLC alarm bits)
-SENSOR_WARNINGS = {"labeler": ("Roll_Low", "Glue_Low"), "packer": ("Film_Low",)}
+SENSOR_WARNINGS = {"labeler": ("Roll_Low", "Glue_Low"), "packer": ("Film_Low",), "blowmoulder": ("Preform_Low",)}
 ALARM_TEXTS = {FILLER_UI.m.key: ALARMS, SYRUP_UI.m.key: SYRUP_ALARMS,  # machine key -> its alarms
-               LABELER_UI.m.key: LABELER_ALARMS, PACKER_UI.m.key: PACKER_ALARMS}
+               LABELER_UI.m.key: LABELER_ALARMS, PACKER_UI.m.key: PACKER_ALARMS,
+               BLOWMOULDER_UI.m.key: BLOWMOULDER_ALARMS}
 
 
 def alarm_name(bit: str, m: ft.Machine = ft.FILLER) -> str:
@@ -1376,7 +1751,7 @@ def apply_alarms(project: dict) -> list[str]:
 def side_menu() -> list[dict]:
     """FUXA's side menu (top-left button): the views plus FUXA's alarm panel with the history."""
     icons = {LINE_ID: "linear_scale", MAIN_ID: "local_drink", SYRUP_MAIN_ID: "opacity", LABELER_MAIN_ID: "label",
-             PACKER_MAIN_ID: "inventory_2",
+             PACKER_MAIN_ID: "inventory_2", BLOWMOULDER_MAIN_ID: "air",
              ALARMS_ID: "notifications",
              TRENDS_ID: "show_chart", TAGS_ID: "list"}
     items = [{"id": f"nav_{key}", "text": name, "view": view_id, "icon": icons[view_id]}
@@ -1384,6 +1759,8 @@ def side_menu() -> list[dict]:
     return items + [{"id": "nav_syrup_tags", "text": SYRUP_TAGS_NAME, "view": SYRUP_TAGS_ID, "icon": "list"},
                     {"id": "nav_labeler_tags", "text": LABELER_TAGS_NAME, "view": LABELER_TAGS_ID, "icon": "list"},
                     {"id": "nav_packer_tags", "text": PACKER_TAGS_NAME, "view": PACKER_TAGS_ID, "icon": "list"},
+                    {"id": "nav_blowmoulder_tags", "text": BLOWMOULDER_TAGS_NAME, "view": BLOWMOULDER_TAGS_ID,
+                     "icon": "list"},
                     {"id": "nav_alarm_panel", "text": "Alarm history", "view": ALARM_PANEL, "icon": "history"}]
 
 
@@ -1425,8 +1802,19 @@ PACKER_CHARTS = (
     ("ch_packer_count", "Packs", 30, [("PackCount", "Packs", TEXT)]),
     ("ch_packer_state", "Packer state", 30, [("State", "State", TEXT)]),
 )
+# Blow moulder (HMI B6, plan answer 5: five charts). The pressure window is short: one blow takes ~1.5 s, so in
+# 2 min every cycle shows as its own peak at BlowSetpoint (and its drop below 0.5 bar before the mould opens).
+BLOWMOULDER_CHARTS = (
+    ("ch_blowmoulder_temp", "Preform temperature (°C)", 15, [("OvenTemp", "Preform °C", DARK_BLUE),
+                                                             ("OvenSetpoint", "Setpoint °C", "#8a8a8a")]),
+    ("ch_blowmoulder_lamps", "Lamp power (%)", 15, [("LampPower", "Lamps %", HEATER_ON)]),
+    ("ch_blowmoulder_pressure", "Blow pressure (bar)", 2, [("BlowPressure", "Pressure bar", DARK_BLUE)]),
+    ("ch_blowmoulder_count", "Bottles blown", 30, [("BottleCount", "Bottles", TEXT)]),
+    ("ch_blowmoulder_state", "Blow moulder state", 30, [("State", "State", TEXT)]),
+)
 MACHINE_CHARTS = {FILLER_UI.m.key: CHARTS, SYRUP_UI.m.key: SYRUP_CHARTS,  # machine key -> its charts
-                  LABELER_UI.m.key: LABELER_CHARTS, PACKER_UI.m.key: PACKER_CHARTS}
+                  LABELER_UI.m.key: LABELER_CHARTS, PACKER_UI.m.key: PACKER_CHARTS,
+                  BLOWMOULDER_UI.m.key: BLOWMOULDER_CHARTS}
 SYRUP_CHART_PLACES = {"ch_syrup_levels": (16, 106, 616, 282), "ch_syrup_temp": (648, 106, 616, 282),
                       "ch_syrup_press": (16, 396, 616, 250), "ch_syrup_state": (648, 396, 616, 250)}
 SYRUP_CHART_DECIMALS = {"ch_syrup_temp": 1, "ch_syrup_press": 2}  # legend shows 4.5 degC / 3.25 bar
@@ -1451,6 +1839,9 @@ def trends_view(view_id: str = TRENDS_ID) -> dict:
         return fs.view(view_id, VIEW_NAMES[view_id], W, H, b.parts, b.items)
     if CONTEXT[view_id] is PACKER_UI:
         packer_trends(b)
+        return fs.view(view_id, VIEW_NAMES[view_id], W, H, b.parts, b.items)
+    if CONTEXT[view_id] is BLOWMOULDER_UI:
+        blowmoulder_trends(b)
         return fs.view(view_id, VIEW_NAMES[view_id], W, H, b.parts, b.items)
     # fill chart across the top, count (left) and state (right) below it
     places = {"ch_filler_fill": (16, 106, 1248, 300), "ch_filler_count": (16, 414, 616, 250),
@@ -1516,6 +1907,32 @@ def packer_trends(b: Builder) -> None:
     b.add(fs.text(64, 686, "a minute, then the heater keeps it just under the setpoint (saw tooth).", size=13))
     b.add(fs.text(64, 706, f"Last {PACKER_CHARTS[0][2]} min (oven), {PACKER_CHARTS[1][2]} min (packs, state). "
                   "Heats only in Auto; 230 °C = over-temperature. °C as shown.", size=12, color=MUTED))
+
+
+# two rows of 272 px: FUXA's chart chrome (title, time axis with the date row, the fixed "Time" label, the legend)
+# takes ~170 px of a chart (measured live 2026-11-28: a 250 px chart has an 80 px plot), so a chart needs
+# >= 250 px; three rows of 180 px left ~10 px plots. Row 2 in three equal columns (a narrower legend could wrap).
+BLOWMOULDER_CHART_PLACES = {"ch_blowmoulder_temp": (16, 106, 616, 272), "ch_blowmoulder_lamps": (648, 106, 616, 272),
+                            "ch_blowmoulder_pressure": (16, 386, 405, 272),
+                            "ch_blowmoulder_count": (437, 386, 405, 272), "ch_blowmoulder_state": (858, 386, 406, 272)}
+BLOWMOULDER_CHART_DECIMALS = {"ch_blowmoulder_temp": 1, "ch_blowmoulder_pressure": 1}  # 102.3 degC / 35.0 bar
+
+
+def blowmoulder_trends(b: Builder) -> None:
+    """B6: temperature and lamps on top (the P controller: what it heats, what it gives); below them the
+    pressure (every blow a peak), bottles and state side by side."""
+    for chart_id, _title, window, _lines in BLOWMOULDER_CHARTS:
+        options = fs.chart_options(window, **({"decimalsPrecision": BLOWMOULDER_CHART_DECIMALS[chart_id]}
+                                              if chart_id in BLOWMOULDER_CHART_DECIMALS else {}))
+        b.add(fs.chart(chart_id.replace("ch_", "trend_"), chart_id, *BLOWMOULDER_CHART_PLACES[chart_id], options))
+    key = " · ".join(f"{number} {name}" for number, name in STATE_NAMES.items())
+    b.add(fs.text(648, 678, f"State: {key}", size=13))
+    # x = 64: FUXA's round menu button covers the bottom-left corner; lines end before x 640
+    b.add(fs.text(64, 678, "Normal: each preform heats to just under its setpoint (P offset;", size=13))
+    b.add(fs.text(64, 696, "Bias removes it), lamps ~30 % to hold it; one pressure peak per bottle.", size=13))
+    b.add(fs.text(64, 714, f"Last {BLOWMOULDER_CHARTS[0][2]} min (temperature, lamps), {BLOWMOULDER_CHARTS[2][2]} min "
+                  f"(pressure), {BLOWMOULDER_CHARTS[3][2]} min (bottles, state). °C / bar as shown.", size=12,
+                  color=MUTED))
 
 
 def apply_charts(project: dict) -> list[str]:
@@ -1585,7 +2002,11 @@ def apply_views(project: dict) -> list[str]:
                                       trends_view(LABELER_TRENDS_ID), labeler_view(),
                                       tags_view(ft.PACKER, PACKER_TAGS_ID, PACKER_TAGS_NAME, HEADER_KEY[PACKER_TAGS_ID]),
                                       line_view(PACKER_LINE_ID), alarms_view(PACKER_ALARMS_ID),
-                                      trends_view(PACKER_TRENDS_ID), packer_view()]
+                                      trends_view(PACKER_TRENDS_ID), packer_view(),
+                                      tags_view(ft.BLOWMOULDER, BLOWMOULDER_TAGS_ID, BLOWMOULDER_TAGS_NAME,
+                                                HEADER_KEY[BLOWMOULDER_TAGS_ID]),
+                                      line_view(BLOWMOULDER_LINE_ID), alarms_view(BLOWMOULDER_ALARMS_ID),
+                                      trends_view(BLOWMOULDER_TRENDS_ID), blowmoulder_view()]
     project["hmi"]["layout"].setdefault("navigation", {})["items"] = side_menu()
     project["hmi"]["layout"]["start"] = LINE_ID  # the overview is the main screen (report 8.1)
     return changes
