@@ -559,8 +559,8 @@ BLOWMOULDER_ANALOG_FIELDS = ("oven_temp", "blow_pressure_raw")  # %MW12, %MW13 (
 assert set(BLOWMOULDER_COIL_FIELDS) | {bm.UNUSED_MX1_0} == set(bm.SENSOR_BLOCK)
 assert set(BLOWMOULDER_EXTRA_FIELDS) == set(bm.EXTRA_SENSOR_BLOCK)
 assert set(bm.SENSOR_BLOCK) | set(bm.EXTRA_SENSOR_BLOCK) == bm.SIM_WRITE_COILS
-assert len(BLOWMOULDER_ANALOG_FIELDS) == bm.ANALOG_COUNT and bm.SIM_WRITE_REGISTERS == {bm.OVEN_TEMP,
-                                                                                         bm.BLOW_PRESSURE_RAW}
+assert len(BLOWMOULDER_ANALOG_FIELDS) == bm.ANALOG_COUNT
+assert bm.SIM_WRITE_REGISTERS == {bm.OVEN_TEMP, bm.BLOW_PRESSURE_RAW, *range(bm.ANIM_START, bm.ANIM_START + bm.ANIM_COUNT)}
 
 # Reads that span gaps (read only, as the packer's):
 # - status: HR %MW40..%MW53 = the 3 computed words, 7 unused, the 4 status words (one request, not two);
@@ -587,6 +587,13 @@ def encode_blowmoulder_sensor_block(w: BlowmoulderWrites) -> list[bool]:
 def encode_blowmoulder_extra_block(w: BlowmoulderWrites) -> list[bool]:
     """BlowmoulderWrites -> the 5 coil values of the second bulk write (%MX4.0-4.4)."""
     return [bool(BLOWMOULDER_EXTRA_FIELDS[a][1](w)) for a in bm.EXTRA_SENSOR_BLOCK]
+
+
+def encode_blowmoulder_animation(w: BlowmoulderWrites) -> list[int]:
+    """The 3 animation words %MW70..72 (preforms in the hopper, arm holds a preform, mould code)."""
+    words = [int(v) for v in w.anim]
+    assert len(words) == bm.ANIM_COUNT and all(0 <= v <= INT_MAX for v in words)
+    return words
 
 
 def encode_blowmoulder_analog(w: BlowmoulderWrites) -> list[int]:
@@ -1050,7 +1057,8 @@ class BlowmoulderPlc(PlcLink):
         coils 0-9 + HR 0 (LampPower)    ── read_outputs() ──►  BlowmoulderOutputs (plant.step)
         coils 8192-8202, 8224-8228,
         HR 1036-1037 (OvenTemp,
-        BlowPressure_Raw signed)        ◄── write() ────────   BlowmoulderWrites  (plant.blowmoulder_writes)
+        BlowPressure_Raw signed),
+        HR 1094-1096 (animation)        ◄── write() ────────   BlowmoulderWrites  (plant.blowmoulder_writes)
         HR 1064-1077, coils 8232-8250, HR 1025 ── read_status() ──► BlowmoulderStatus
 
     The packer's pattern with two differences. read_outputs() makes TWO requests: the ten digital outputs
@@ -1080,10 +1088,12 @@ class BlowmoulderPlc(PlcLink):
         return decode_blowmoulder_outputs(coils.bits, lamp.registers[0])
 
     async def write(self, w: BlowmoulderWrites) -> None:
-        """The sensor block, the five extra sensors and the two analog words: three requests."""
+        """The sensor block, the five extra sensors, the two analog words and the 3 animation words: four
+        requests. The animation words are for FUXA only and not read back (as the packer's)."""
         await self._write_coils(bm.SENSOR_BLOCK_START, encode_blowmoulder_sensor_block(w))
         await self._write_coils(bm.EXTRA_SENSOR_BLOCK_START, encode_blowmoulder_extra_block(w))
         await self._write_registers(bm.ANALOG_START, encode_blowmoulder_analog(w))
+        await self._write_registers(bm.ANIM_START, encode_blowmoulder_animation(w))
 
     async def write_heartbeat(self, value: bool) -> None:
         """Only the heartbeat coil (first contact)."""

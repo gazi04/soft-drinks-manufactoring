@@ -22,7 +22,8 @@ Differences to the other machines that matter when reusing their code:
 - two sequencers: Step (%MW51, oven station) and MouldStep (%MW52, mould station);
 - 11 alarms: 8 in %MX5, three more in %MX7.0-7.2 (two bulk reads);
 - 8 conditioned bits (%MX3.0-3.7) and 3 computed words (%MW40-42);
-- 5 setpoints (%MW30-34); Cmd = 4 resets BottleCount (Cmd 1-3 as in every PLC).
+- 5 setpoints (%MW30-34); Cmd = 4 resets BottleCount (Cmd 1-3 as in every PLC);
+- 3 HMI animation words (%MW70-72, HMI B0), written by the simulator, not declared in the PLC.
 """
 
 from simulator.address_map import mw, mx, qw, qx
@@ -147,10 +148,21 @@ MAN_MOULD_CLOSE = mx(2, 4)
 MAN_ROD = mx(2, 5)
 MAN_EJECTOR = mx(2, 6)
 
+# --- Written by the simulator, read by the HMI only: animation (HMI B0) ------------
+# Not declared in the PLC program (Modbus serves %MW70.. anyway); only what the PLC cannot know.
+# Everything else on the screen comes from PLC bits (arm / mould / rod sensors, OvenTemp, steps).
+ANIM_HOPPER = mw(70)  # preforms in the hopper, 0-HOPPER_PREFORMS (the PLC has only Preform_Low / Hopper_Empty)
+ANIM_ARM = mw(71)  # 1 = the gripper holds a preform, 0 = empty (a dropped preform: gripper closed, word 0)
+ANIM_MOULD = mw(72)  # what is in the mould: MOULD_EMPTY .. MOULD_BOTTLE
+ANIM_START = ANIM_HOPPER  # one write of %MW70..72 per tick
+ANIM_COUNT = 3
+MOULD_EMPTY, MOULD_PREFORM, MOULD_STRETCHED, MOULD_BOTTLE = 0, 1, 2, 3  # codes in ANIM_MOULD
+
 # --- Ownership: the only addresses the simulator is allowed to write -------------
-# The animation words (%MW70-79) are added with the HMI plan (part C), as for the labeler and the packer.
 SIM_WRITE_COILS = frozenset(SENSOR_BLOCK + EXTRA_SENSOR_BLOCK)
-SIM_WRITE_REGISTERS = frozenset(range(ANALOG_START, ANALOG_START + ANALOG_COUNT))
+SIM_WRITE_REGISTERS = frozenset(
+    {*range(ANALOG_START, ANALOG_START + ANALOG_COUNT), *range(ANIM_START, ANIM_START + ANIM_COUNT)}
+)
 
 # Cheap checks at import: the bulk blocks are contiguous and owned by the simulator
 assert list(SENSOR_BLOCK) == list(range(SENSOR_BLOCK_START, SENSOR_BLOCK_START + 11))
@@ -164,3 +176,4 @@ assert OVEN_ERROR == COMPUTED_START + COMPUTED_COUNT - 1
 assert BLOW_SETPOINT == SETPOINTS_START + SETPOINTS_COUNT - 1
 assert BLOW_PRESSURE_RAW == ANALOG_START + ANALOG_COUNT - 1
 assert LAMP_POWER not in SIM_WRITE_REGISTERS  # the analog output belongs to the PLC
+assert ANIM_MOULD == ANIM_START + ANIM_COUNT - 1

@@ -725,3 +725,50 @@ def test_both_stations_make_bottles_without_a_warning():
             assert longest < MOULD_TIMEOUTS[step_no], (step_no, longest)
     periods = [b - a for a, b in zip(ejected_at, ejected_at[1:])]
     assert all(MOULD_CYCLE_S - 0.5 <= p < 7.0 for p in periods), periods
+
+
+# --- HMI animation words (HMI B0) --------------------------------------------------------------------
+def test_animation_words_at_rest():
+    assert Blowmoulder().anim_words() == (config.HOPPER_PREFORMS, 0, bmap.MOULD_EMPTY)
+    assert Blowmoulder(hopper_preforms=7).anim_words()[0] == 7
+
+
+def test_animation_words_follow_one_preform_through_the_mould():
+    bm = at_mould_with_preform()
+    assert bm.anim_words()[1:] == (1, bmap.MOULD_EMPTY)  # carried by the arm
+    run(bm, BlowmoulderOutputs(arm_to_mould=True, exhaust_valve=True), PLC_GRIP_S)
+    assert bm.anim_words()[1:] == (0, bmap.MOULD_PREFORM)  # released into the open mould
+    until(bm, BlowmoulderOutputs(exhaust_valve=True), lambda: bm.arm_at_oven)
+    until(bm, BlowmoulderOutputs(mould_close=True, exhaust_valve=True), lambda: bm.mould_closed)
+    assert bm.anim_words()[2] == bmap.MOULD_PREFORM
+    until(bm, STRETCH, lambda: bm.rod_down)
+    assert bm.anim_words()[2] == bmap.MOULD_STRETCHED  # rod down, pre-blow only (~8 bar)
+    until(bm, BLOW, lambda: bm.anim_words()[2] == bmap.MOULD_BOTTLE)
+    assert bm.pressure_bar >= config.BLOWN_BAR - 1e-9  # a bottle from BLOWN_BAR on, the audit's threshold
+    opened(bm)
+    assert bm.anim_words()[2] == bmap.MOULD_BOTTLE  # stays a bottle after the exhaust
+    until(bm, BlowmoulderOutputs(ejector=True), lambda: bm.cavity is None)
+    assert bm.anim_words()[1:] == (0, bmap.MOULD_EMPTY)
+
+
+def test_half_blown_bottle_stays_stretched_on_the_screen():
+    bm = closed_with_preform()
+    until(bm, STRETCH, lambda: bm.rod_down)
+    bm.high_blow_bar = 20.0  # regulator_failed: the high blow never reaches BLOWN_BAR
+    run(bm, BLOW, 2.0)
+    assert bm.anim_words()[2] == bmap.MOULD_STRETCHED
+
+
+def test_animation_words_over_a_run_of_the_whole_machine():
+    m = Rig(ctrl=BlowmoulderTestController(), drain=True)
+    arm, mould = set(), set()
+    while m.bm.ejected < 3:
+        m.tick()
+        hopper, holds, code = m.bm.anim_words()
+        assert hopper == m.bm.hopper.count  # the word is the hopper, one less per preform taken
+        assert holds == (m.bm.held is not None)
+        arm.add(holds)
+        mould.add(code)
+        assert m.now < 30.0
+    assert arm == {0, 1} and mould == {0, 1, 2, 3}
+    assert m.bm.anim_words()[0] == config.HOPPER_PREFORMS - m.bm.loaded - (m.bm.at_loader is not None)

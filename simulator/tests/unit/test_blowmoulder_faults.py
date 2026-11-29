@@ -83,7 +83,9 @@ def test_dropped_preform_leaves_the_gripper_and_never_reaches_the_mould():
     bm = with_preform_in_pocket()
     until(bm, BlowmoulderOutputs(gripper=True), lambda: bm.gripper_closed)
     run(bm, BlowmoulderOutputs(gripper=True, arm_to_mould=True), 0.2)
+    assert bm.anim_words()[1] == 1
     bm.drop_preform()
+    assert bm.gripper_closed and bm.anim_words()[1] == 0  # the PLC cannot see it, the HMI word can (HMI B0)
     run(bm, BlowmoulderOutputs(arm_to_mould=True), 1.0)
     assert [p.id for p in bm.dropped] == [1] and not bm.bottle_in_mould  # -> Alm_HandlingJam in RELEASE
     bm.drop_preform()  # nothing held: nothing happens

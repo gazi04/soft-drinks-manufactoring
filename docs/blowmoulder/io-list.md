@@ -148,7 +148,15 @@ Internal only (no address): step bits of both stations, output helpers (`Exhaust
 
 ## Animation data
 
-Decided with the HMI plan (part C), as for the labeler and the packer. `%MW70–79` stay free until then.
+Decided with the HMI plan (2026-11-27, `docs/hmi/roadmap.md` section "Blow moulder screens"; built in stage B0). Written by the simulator, read by the HMI, ignored by the PLC (not declared in the program; Modbus serves the words anyway, as the labeler's and the packer's). Only what the PLC cannot know: the arm, mould and rod positions come from their sensors, the preform in the pocket from `Preform_In_Oven` and its colour from `OvenTemp`.
+
+| Name | Type | Address | Modbus | Meaning |
+| --- | --- | --- | --- | --- |
+| Anim_Hopper | INT | %MW70 | HR 1094 | Preforms in the hopper, 0–1000 (the PLC sees only `Preform_Low` ≤ 50 and `Hopper_Empty`) |
+| Anim_Arm | INT | %MW71 | HR 1095 | 1 = the gripper holds a preform, 0 = empty (after a dropped preform the gripper is closed and empty) |
+| Anim_Mould | INT | %MW72 | HR 1096 | In the mould: 0 empty, 1 preform, 2 stretched (rod down, not yet blown to 30 bar; a half-blown bottle stays 2), 3 blown bottle |
+
+`%MW73–79` stay free.
 
 ## Answers to the open questions (2026-11-25)
 

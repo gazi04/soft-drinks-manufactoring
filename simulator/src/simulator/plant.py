@@ -92,11 +92,12 @@ class PackerWrites:
 
 @dataclass(frozen=True)
 class BlowmoulderWrites:
-    """Every value the simulator writes to the blow moulder PLC: sensors and wiring (animation words: HMI part C)."""
+    """Every value the simulator writes to the blow moulder PLC: sensors, wiring and HMI animation."""
 
     sensors: BlowmoulderSensors
     e_stop_ok: bool
     heartbeat: bool
+    anim: tuple[int, int, int] = (0, 0, 0)  # HMI animation %MW70..72: preforms in the hopper, arm holds, mould code
 
 
 # What the blow moulder's valves and cylinders do when its PLC does not answer: every output OFF, but the exhaust
@@ -457,4 +458,5 @@ class Plant:
             return None
         s = self.blowmoulder.sensors()
         s = replace(s, bottle_ejected=s.bottle_ejected or self._ejected_seen)
-        return BlowmoulderWrites(s, self.e_stop_ok, self.blowmoulder_heartbeat.value)
+        return BlowmoulderWrites(s, self.e_stop_ok, self.blowmoulder_heartbeat.value,
+                                 anim=self.blowmoulder.anim_words())

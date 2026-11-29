@@ -12,6 +12,7 @@ from simulator import address_map_blowmoulder as bm
 from simulator import address_map_labeler as labeler
 from simulator import address_map_packer as packer
 from simulator import address_map_syrup as syrup
+from simulator import config
 
 ROOT = Path(__file__).parents[3]
 IO_LIST = ROOT / "docs" / "blowmoulder" / "io-list.md"
@@ -58,6 +59,9 @@ REGISTERS = {
     "OvenSetpoint", "OvenBand", "Kp", "Bias", "BlowSetpoint",
 }  # fmt: skip
 
+ANIMATION = {"Anim_Hopper": bm.ANIM_HOPPER, "Anim_Arm": bm.ANIM_ARM, "Anim_Mould": bm.ANIM_MOULD}
+# written by the simulator for FUXA, not declared in the PLC (HMI B0)
+
 PLACEHOLDER_ROWS = {"–"}  # io-list rows for spare / unused addresses; no name, no constant
 CONVERTERS = {"QX": bm.qx, "MX": bm.mx, "MW": bm.mw, "QW": bm.qw}
 
@@ -98,7 +102,7 @@ def plc_addresses() -> dict[str, tuple[str, int]]:
 
 
 def kind_of(name: str) -> str:
-    return "HR" if name in REGISTERS else "coil"
+    return "HR" if name in REGISTERS or name in ANIMATION else "coil"
 
 
 def test_mapping_anchors():
@@ -182,14 +186,24 @@ def test_simulator_never_writes_plc_or_hmi_addresses():
 
     assert bm.SIM_WRITE_COILS == set(bm.SENSOR_BLOCK) | set(bm.EXTRA_SENSOR_BLOCK)
     assert not bm.SIM_WRITE_COILS & (plc_coils | hmi_coils)
-    assert bm.SIM_WRITE_REGISTERS == {1036, 1037}  # OvenTemp + BlowPressure_Raw (animation words: part C)
+    assert bm.SIM_WRITE_REGISTERS == {1036, 1037, 1094, 1095, 1096}  # OvenTemp, BlowPressure_Raw + 3 animation words
     assert not bm.SIM_WRITE_REGISTERS & (plc_registers | hmi_registers)
     assert 0 not in bm.SIM_WRITE_REGISTERS  # never LampPower (HR 0)
 
 
+def test_animation_words():
+    # %MW70-72 as the other PLCs' animation words (each PLC has its own memory)
+    assert (bm.ANIM_HOPPER, bm.ANIM_ARM, bm.ANIM_MOULD) == (1094, 1095, 1096)
+    assert (bm.ANIM_START, bm.ANIM_COUNT) == (1094, 3)
+    assert (bm.MOULD_EMPTY, bm.MOULD_PREFORM, bm.MOULD_STRETCHED, bm.MOULD_BOTTLE) == (0, 1, 2, 3)
+    # a full hopper fits an INT word
+    assert config.HOPPER_PREFORMS <= 32767
+
+
 def test_no_two_names_share_an_address():
-    registers = [a for n, a in NAMED.items() if kind_of(n) == "HR"]
-    coils = [a for n, a in NAMED.items() if kind_of(n) == "coil"]
+    every = {**NAMED, **ANIMATION}
+    registers = [a for n, a in every.items() if kind_of(n) == "HR"]
+    coils = [a for n, a in every.items() if kind_of(n) == "coil"]
     assert len(registers) == len(set(registers)) and len(coils) == len(set(coils))
     assert all(a < 8192 for a in registers) and all(a < 1024 or a >= 8192 for a in coils)
 
@@ -197,7 +211,7 @@ def test_no_two_names_share_an_address():
 def test_matches_io_list_document():
     doc = doc_addresses()
     assert doc, "no table rows parsed from io-list.md"
-    for name, address in NAMED.items():
+    for name, address in {**NAMED, **ANIMATION}.items():
         assert name in doc, f"{name} not found in io-list.md"
         kind, number = doc[name]
         assert number == address, f"{name}: code {address}, io-list.md {kind} {number}"
@@ -206,7 +220,7 @@ def test_matches_io_list_document():
 
 def test_every_io_list_row_has_a_constant():
     # the other direction: a new row in io-list.md must get a constant and an entry in NAMED
-    missing = set(doc_addresses()) - set(NAMED)
+    missing = set(doc_addresses()) - set(NAMED) - set(ANIMATION)
     assert not missing, f"io-list.md rows without a constant in address_map_blowmoulder.py: {sorted(missing)}"
 
 
@@ -220,3 +234,4 @@ def test_matches_plc_program():
         assert plc[name] == (kind_of(name), address), f"{name}: code {kind_of(name)} {address}, main.ld {plc[name]}"
     extra = set(plc) - set(NAMED)
     assert not extra, f"located variables in main.ld without a constant: {sorted(extra)}"
+    assert not set(plc) & set(ANIMATION), "the animation words belong to the simulator, not the PLC"

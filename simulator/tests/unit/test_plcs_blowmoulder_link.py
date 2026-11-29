@@ -20,13 +20,14 @@ from simulator.plcs import BlowmoulderPlc, PackerPlc, PlcCommError, PlcReplyErro
 logging.getLogger("pymodbus").setLevel(logging.CRITICAL)
 
 
-def bm_writes(oven_temp: int = 1050, blow_pressure_raw: int = 0, **on: bool) -> BlowmoulderWrites:
+def bm_writes(oven_temp: int = 1050, blow_pressure_raw: int = 0, anim: tuple[int, int, int] = (0, 0, 0),
+              **on: bool) -> BlowmoulderWrites:
     values = dict(preform_at_loader=False, preform_in_oven=False, arm_at_oven=False, arm_at_mould=False,
                   mould_closed=False, mould_open=False, rod_up=False, rod_down=False, bottle_in_mould=False,
                   bottle_ejected=False, hopper_empty=False, preform_low=False, c1_full=False)
     values.update(on)
     sensors = BlowmoulderSensors(oven_temp=oven_temp, blow_pressure_raw=blow_pressure_raw, **values)
-    return BlowmoulderWrites(sensors, e_stop_ok=True, heartbeat=True)
+    return BlowmoulderWrites(sensors, e_stop_ok=True, heartbeat=True, anim=anim)
 
 
 async def connected(port: int) -> tuple[BlowmoulderPlc, AsyncModbusTcpClient]:
@@ -63,7 +64,8 @@ def test_an_error_reply_keeps_the_link():
 def test_default_port_and_ownership():
     assert (PackerPlc().port, BlowmoulderPlc().port) == (5024, 5025)
     assert BlowmoulderPlc.write_coils == bm.SIM_WRITE_COILS and BlowmoulderPlc.write_registers == bm.SIM_WRITE_REGISTERS
-    assert BlowmoulderPlc.write_registers == {bm.OVEN_TEMP, bm.BLOW_PRESSURE_RAW}  # animation words: HMI part C
+    assert BlowmoulderPlc.write_registers == {bm.OVEN_TEMP, bm.BLOW_PRESSURE_RAW, bm.ANIM_HOPPER, bm.ANIM_ARM,
+                                              bm.ANIM_MOULD}  # + HMI B0
     assert len(BlowmoulderPlc.write_coils) == 11 + 5  # both sensor blocks, nothing between them
 
 
@@ -78,14 +80,16 @@ def test_write_puts_every_value_on_its_address_and_nothing_else():
         port = free_port()
         server = await start_big_server(port)
         plc, reader = await connected(port)
-        await plc.write(bm_writes(oven_temp=1021, blow_pressure_raw=-2000, arm_at_oven=True, mould_open=True,
-                                  rod_up=True, hopper_empty=True, c1_full=True))
+        await plc.write(bm_writes(oven_temp=1021, blow_pressure_raw=-2000, anim=(987, 1, bm.MOULD_BOTTLE),
+                                  arm_at_oven=True, mould_open=True, rod_up=True, hopper_empty=True, c1_full=True))
         coils = (await reader.read_coils(bm.SENSOR_BLOCK_START, count=11)).bits[:11]
         assert [a for a, on in zip(bm.SENSOR_BLOCK, coils) if on] == [bm.ARM_AT_OVEN, bm.MOULD_OPEN, bm.ROD_UP,
                                                                       bm.E_STOP_OK, bm.HEARTBEAT]
         extra = (await reader.read_coils(bm.EXTRA_SENSOR_BLOCK_START, count=8)).bits[:8]
         assert extra == [False, False, True, False, True, False, False, False]  # %MX4.5-4.7 spare: untouched
         assert (await reader.read_holding_registers(bm.OVEN_TEMP, count=3)).registers == [1021, 63536, 0]
+        assert (await reader.read_holding_registers(bm.ANIM_START, count=4)).registers == [987, 1, 3,
+                                                                                           0]  # %MW73 untouched
         # the PLC's analog output, the HMI's and the PLC's addresses in between are untouched
         assert (await reader.read_holding_registers(bm.LAMP_POWER, count=1)).registers == [0]
         assert not any((await reader.read_coils(bm.MAN_HOPPER_FEED, count=16)).bits[:16])  # %MX2, %MX3

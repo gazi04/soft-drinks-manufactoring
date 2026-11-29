@@ -263,6 +263,12 @@ The filler's words %MW70–75 were designed together with its FUXA screens, so t
 - **Sheet code priority** feeding > in the slot > under a pack: the screen shows the newest sheet first. "Feeding" means the film really moved in the last step (`Film.fed_mm`), so a torn film (rollers turn, film stands) does not show as feeding.
 - **Collation table:** no word; the screen draws it from the PLC's `GroupCount`.
 
+**Blow moulder animation words: what and why (HMI B0)**
+- `Anim_Hopper` %MW70 = preforms in the hopper, `Anim_Arm` %MW71 = 1 while the gripper really holds a preform, `Anim_Mould` %MW72 = mould content (0 empty, 1 preform, 2 stretched, 3 bottle). Same start address as the other PLCs; not declared in the PLC, a fourth write per tick, not read back – all as the labeler's and the packer's.
+- **Only three words.** Everything else on the screen comes from PLC bits the PLC already has: arm, mould and rod positions from their end sensors (both off = moving; the moves take 0.4–0.5 s, two or three FUXA polls, so a position word would look the same), the preform in the pocket from `Preform_In_Oven`, its colour from `OvenTemp`, the bottle leaving onto C1 from the filler PLC's `Anim_C1`.
+- **What the PLC cannot see:** the hopper count (it has only `Preform_Low` ≤ 50 and `Hopper_Empty`); a dropped preform (`preform_dropped`: the gripper is closed, so the PLC thinks it holds one until `Alm_HandlingJam`, the screen already shows an empty gripper); the bottle's shape.
+- **Mould code from the physics, not the step.** "Bottle" = the preform was blown to `BLOWN_BAR` (30 bar, the audit's threshold for a good bottle); it stays a bottle after the exhaust (`max_bar` is kept). A half-blown one (`air_low`, `regulator_failed`) stays "stretched", so the screen shows the fault the PLC catches only as `Alm_BlowFault`.
+
 ## Packer physics (`machines/packer.py`)
 
 Collation (stage 1) and oven (stage 3) parameters and their checks: `roadmap.md`, "Stage 1 / 3 as built". The wrap (stage 2):

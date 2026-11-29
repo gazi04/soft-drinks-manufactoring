@@ -452,6 +452,25 @@ class Blowmoulder:
             self.thermal.wall_c = preform.temp_c
         return preform
 
+    def anim_words(self) -> tuple[int, int, int]:
+        """The HMI animation words %MW70..72 (HMI B0): only what the PLC cannot know.
+
+        - preforms in the hopper (the PLC sees only Preform_Low and Hopper_Empty);
+        - 1 if the gripper really holds a preform (after a drop it is closed and empty: the PLC cannot tell);
+        - what is in the mould: empty, a preform, stretched (rod down, not yet blown to BLOWN_BAR), a bottle.
+          A bottle stays a bottle after the exhaust (max_bar is kept); a half-blown one stays "stretched".
+        """
+        cavity = self.cavity
+        if cavity is None:
+            mould = bm.MOULD_EMPTY
+        elif cavity.max_bar >= config.BLOWN_BAR - _EPSILON:
+            mould = bm.MOULD_BOTTLE
+        elif cavity.stretched:
+            mould = bm.MOULD_STRETCHED
+        else:
+            mould = bm.MOULD_PREFORM
+        return self.hopper.count, int(self.held is not None), mould
+
     def sensors(self) -> BlowmoulderSensors:
         return BlowmoulderSensors(
             preform_at_loader=self.preform_at_loader,

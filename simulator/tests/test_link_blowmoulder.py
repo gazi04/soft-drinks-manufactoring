@@ -9,6 +9,8 @@ writes sensor values, and a running sequence would react to them. Checks:
     M5 heartbeat stopped -> Alm_CommLost TRUE about 3 s after its last change
     M6 write() of both coil blocks (%MX0-1 and %MX4) + both analog words (a NEGATIVE raw pressure),
        verify_writes() finds nothing wrong
+    M6b the HMI animation words (%MW70-72, HR 1094-1096) written by write() read back by a second client
+        (as FUXA reads them); the PLC's computed and status words keep their values
     M7 the PLC reads the sensors at the addresses of the map (no Start needed):
        a) OvenTemp (HR 1036) at three temperatures (below the window, 3 degC low, at the setpoint) -> Oven_Ready,
           OvenError, Lamp_Calc (rule 5 with the PLC's own setpoints: clamped, P term, Bias only);
@@ -78,6 +80,7 @@ class World:
         self.last_change = time.monotonic()
         self.sensors = dict(REST)
         self.lamp_max = 0
+        self.anim = (0, 0, 0)  # HMI animation words %MW70-72 (HMI B0)
         self.last: BlowmoulderWrites | None = None
 
     async def run(self, seconds: float, on_tick=None, heartbeat: bool = True) -> None:
@@ -89,7 +92,8 @@ class World:
             if self.hb.value != before:
                 self.last_change = time.monotonic()
             self.lamp_max = max(self.lamp_max, (await self.plc.read_outputs()).lamp_power)
-            self.last = BlowmoulderWrites(BlowmoulderSensors(**self.sensors), e_stop_ok=True, heartbeat=self.hb.value)
+            self.last = BlowmoulderWrites(BlowmoulderSensors(**self.sensors), e_stop_ok=True, heartbeat=self.hb.value,
+                                          anim=self.anim)
             await self.plc.write(self.last)
             if on_tick is not None:
                 await on_tick()
@@ -203,6 +207,18 @@ async def link_checks(plc: BlowmoulderPlc, hmi: ModbusTcpClient) -> list[bool]:
     wrong = await plc.verify_writes(world.last)
     r.append(check("M6 write() + verify_writes()", wrong == [], f"signals that differ: {wrong or 'none'}"))
     await world.set(0.5, **REST)
+
+    # M6b the animation words: written by the simulator, read by FUXA, ignored by the PLC
+    plc_words = bm.STATUS_START + bm.STATUS_COUNT - bm.COMPUTED_START
+    status_before = words(hmi, bm.COMPUTED_START, plc_words)
+    world.anim = (987, 1, bm.MOULD_STRETCHED)
+    await world.run(1.0)
+    anim = words(hmi, bm.ANIM_START, bm.ANIM_COUNT)
+    status_after = words(hmi, bm.COMPUTED_START, plc_words)
+    r.append(check("M6b animation words (HR 1094-1096) for FUXA", anim == [987, 1, 2] and status_after == status_before,
+                   f"read {anim} (expected [987, 1, 2]); PLC words %MW40-53 {status_before} -> {status_after}"))
+    world.anim = (0, 0, 0)
+    await world.run(0.5)
 
     # M7a OvenTemp: the window, OvenError and Lamp_Calc at the map's address, judged with the PLC's own setpoints
     setpoint, band, kp, bias, blow_setpoint = words(hmi, bm.OVEN_SETPOINT, bm.SETPOINTS_COUNT)

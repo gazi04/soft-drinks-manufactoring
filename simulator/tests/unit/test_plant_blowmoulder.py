@@ -184,3 +184,16 @@ def test_a_filler_fault_jams_the_blow_moulder_issue_i18():
     assert line.plant.c1.slots[0] is not None and bm.dead_plate is not None and bm.bottle_in_mould
     assert not line.bw.sensors.c1_full
     assert any("ejector stopped: a bottle still stands on the dead plate" in w for w in line.warnings())
+
+
+# --- HMI animation words (HMI B0) ---------------------------------------------------------------
+def test_writes_carry_the_animation_words_every_tick():
+    line = Line()
+    assert line.bw.anim == (config.HOPPER_PREFORMS, 0, 0)
+    seen = set()
+    for _ in range(round(30.0 / TICK)):
+        line.tick()
+        assert line.bw.anim == line.plant.blowmoulder.anim_words()
+        seen.add(line.bw.anim[2])
+    assert seen == {0, 1, 2, 3}
+    assert line.bw.anim[0] < config.HOPPER_PREFORMS  # the hopper empties as preforms are used

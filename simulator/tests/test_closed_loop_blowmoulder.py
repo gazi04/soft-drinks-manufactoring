@@ -16,6 +16,9 @@ Checks:
     C5 no alarm and no warning event (slow tick, foreign writer, link loss) after the first 10 s
     C6 after Stop both PLCs are back in IDLE and the blow moulder is EMPTY (pocket, gripper, mould, dead plate):
        Stop finishes the bottle in work and loads no new preform (rule 7); a preform may wait at the loader
+    C7 the HMI animation words in the blow moulder PLC (HR 1094-1096, read as FUXA reads them, HMI B0): the mould
+       code goes through 1 preform, 2 stretched, 3 bottle and 0 empty, the arm word through 1 and 0, the hopper
+       word falls by at least one preform per bottle and equals the plant's hopper at the end
 
     uv run python tests/test_closed_loop_blowmoulder.py                    # blow moulder + filler, about 1.5 min
     uv run python tests/test_closed_loop_blowmoulder.py --blowmoulder-only # only the blow moulder runtime: the
@@ -173,10 +176,30 @@ async def main() -> None:
 
     mode = "--blowmoulder-only" if ONLY else "blow moulder + filler"
     print(f"Closed loop with the blow moulder PLC ({mode}), {N} bottles, log {log_path}")
+    # C7: a second client reads the animation words from the PLC while the loop runs, as FUXA does. It
+    # stops with this loop run, not later: an await between two loop runs freezes the plant (K6 trap).
+    anim_seen = {"hopper": [], "arm": set(), "mould": set()}
+    loop_done = asyncio.Event()
+
+    async def watch_animation() -> None:
+        reader = await connect(config.BLOWMOULDER_PORT)
+        while not loop_done.is_set():
+            result = await reader.read_holding_registers(bm.ANIM_START, count=bm.ANIM_COUNT)
+            if not result.isError():
+                hopper, arm, mould = result.registers
+                anim_seen["hopper"].append(hopper)
+                anim_seen["arm"].add(arm)
+                anim_seen["mould"].add(mould)
+            await asyncio.sleep(0.2)  # FUXA's polling interval
+        reader.close()
+
+    watcher = asyncio.create_task(watch_animation())
     task = asyncio.create_task(operator())
     stats = await loop.run(plc, plant, log, seconds=TIMEOUT_S, until=blown_enough, on_tick=on_tick,
                            blowmoulder_plc=blowmoulder_plc)
+    loop_done.set()
     await task
+    await watcher
     bottle_count = (stats.blowmoulder_count_end or 0) - (stats.blowmoulder_count_start or 0)
     filler_good = (stats.good_count_end or 0) - (stats.good_count_start or 0)
     summary = stats.summary()
@@ -261,6 +284,16 @@ async def main() -> None:
                    f"blow moulder Step {end.step if end else '?'}, MouldStep {end.mould_step if end else '?'}; "
                    f"pocket {b.pocket is not None}, gripper {b.held is not None}, mould {b.cavity is not None}, "
                    f"dead plate {b.dead_plate is not None}; preform at the loader {b.preform_at_loader}"))
+    hoppers = [h for h in anim_seen["hopper"] if h > 0]  # 0 = before the first write (a fresh PLC)
+    falling = all(a >= b for a, b in zip(hoppers, hoppers[1:]))
+    used = hoppers[0] - hoppers[-1] if hoppers else 0
+    codes = {bm.MOULD_EMPTY, bm.MOULD_PREFORM, bm.MOULD_STRETCHED, bm.MOULD_BOTTLE}
+    r.append(check("C7 animation words for FUXA",
+                   codes <= anim_seen["mould"] and {0, 1} <= anim_seen["arm"] and falling and used >= bottle_count
+                   and hoppers[-1] >= b.hopper.count,
+                   f"mould codes {sorted(anim_seen['mould'])} (0-3 wanted), arm {sorted(anim_seen['arm'])}, hopper "
+                   f"{hoppers[0] if hoppers else '?'} -> {hoppers[-1] if hoppers else '?'} ({used} used, "
+                   f"{bottle_count} bottles; plant {b.hopper.count} after Stop), falling {falling}"))
     print(summary)
     print(f"{sum(r)}/{len(r)} checks passed (Stop sent; the heartbeats stop now, so Alm_CommLost will latch)")
     sys.exit(0 if all(r) else 1)

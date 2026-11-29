@@ -1,6 +1,6 @@
 """plcs.py blow moulder mapping functions (names <-> Modbus values). No PLC needed.  uv run pytest"""
 
-from dataclasses import fields
+from dataclasses import fields, replace
 
 import pytest
 
@@ -16,6 +16,7 @@ from simulator.plcs import (
     decode_blowmoulder_outputs,
     decode_blowmoulder_status,
     encode_blowmoulder_analog,
+    encode_blowmoulder_animation,
     encode_blowmoulder_extra_block,
     encode_blowmoulder_sensor_block,
     foreign_blowmoulder_writes,
@@ -80,6 +81,16 @@ def test_analog_words_are_signed():
     assert encode_blowmoulder_analog(writes(oven_temp=1050, blow_pressure_raw=24192)) == [1050, 24192]
     assert encode_blowmoulder_analog(writes(blow_pressure_raw=-2000)) == [0, 63536]  # wire break, two's complement
     assert encode_blowmoulder_analog(writes(blow_pressure_raw=40000)) == [0, 32767]  # clamped to INT
+
+
+def test_animation_words_encoded_in_order():
+    w = replace(writes(), anim=(1000, 1, bm.MOULD_STRETCHED))
+    assert encode_blowmoulder_animation(w) == [1000, 1, 2]
+    assert encode_blowmoulder_animation(writes()) == [0, 0, 0]  # default: nothing to show
+    with pytest.raises(AssertionError):
+        encode_blowmoulder_animation(replace(w, anim=(1 << 15, 0, 0)))  # no negative INT on the screen
+    with pytest.raises(AssertionError):
+        encode_blowmoulder_animation(replace(w, anim=(5, 0)))  # exactly 3 words
 
 
 def test_decode_status_with_negative_words_and_alarm_order():
