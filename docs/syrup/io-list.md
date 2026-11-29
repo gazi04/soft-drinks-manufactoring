@@ -120,7 +120,7 @@ Located so tests, the debugger and the HMI can read them.
 | Temp_OK | BOOL | %MX3.0 | coil 8216 | Hysteresis latch: set at ≤ CoolSetpoint, reset at > CoolSetpoint + TempHyst |
 | CO2_Demand | BOOL | %MX3.1 | coil 8217 | Hysteresis latch: set at < PressSetpoint − PressHyst, reset at ≥ PressSetpoint (opens the CO2 valve) |
 | Jog_Block | BOOL | %MX3.2 | coil 8218 | Jog watchdog, same as the filler |
-| Batch_Dosed | BOOL | %MX3.3 | coil 8219 | Water and syrup of the batch in the tank are dosed: set at the end of DOSE_SYRUP, reset at the end of TRANSFER; decides where a restart continues (`state-diagram.md` rule 6) |
+| Batch_Dosed | BOOL | %MX3.3 | coil 8219 | Water and syrup of the batch in the tank are dosed: set at the end of DOSE_SYRUP, reset at the end of TRANSFER or in WAIT_DEMAND with an empty tank (`MixLevel <= MixEmpty`, change 2026-11-28); decides where a restart continues (`state-diagram.md` rule 6) |
 
 Internal only (no address): `Ingredients_OK`, `Buffer_Room`, step bits, timers, the tank-size constants (`state-diagram.md`, "Fixed constants").
 

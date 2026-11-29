@@ -23,6 +23,9 @@ Variants:
     Q19 undosed batch in the tank (MixLevel 300, Batch_Dosed FALSE), buffer full -> 10 anyway
     Q20 batch needed but not enough syrup (SyrupLevel 50 < SyrupTarget 90) -> stays 5; Q21 syrup 1000 -> 10
     Q22 Step 900 (written by the script) stays in Stop mode (abort keeps FAULT); Q23 Auto + Reset -> 0
+    Q24 Batch_Dosed TRUE but MixLevel 5 (empty tank), buffer full -> stays 5, Batch_Dosed reset (change 2026-11-28:
+        the level sensor has the last word); Q25 buffer 700 -> 10 (dose a new batch)
+    Q26 Batch_Dosed TRUE, MixLevel 6 (product left) -> 30 without 10 (resume, never dilute)
 
     uv run python tests/test_syrup_sequencer.py      (~45 s)
 
@@ -301,6 +304,33 @@ def main() -> int:
         hold("Q20", 5, 1.0, "batch needed, SyrupLevel 50 < SyrupTarget 90")
         plc.write(HR_SYRUP_LEVEL, 1000)
         reach("Q21", 10, 1, "SyrupLevel 1000")
+
+        # ---------- Q24-Q26 Batch_Dosed but the tank is empty: the level sensor has the last word ----------
+        plc.write(HR_MODE_REQ, MODE_STOP)
+        time.sleep(SETTLE)
+        plc.write(HR_MIX_LEVEL, 5)  # = MixEmpty: drained while stopped, or a new simulator run
+        plc.write(HR_BUFFER_LEVEL, 1500)
+        plc.coil(COIL_BATCH_DOSED, True)  # the PLC still remembers a dosed batch
+        plc.write(HR_MODE_REQ, MODE_AUTO)
+        time.sleep(SETTLE)
+        plc.cmd(START)
+        hold("Q24", 5, 1.0, "Batch_Dosed TRUE but MixLevel 5 (empty), buffer full: no resume at MIX")
+        dosed = plc.coil(COIL_BATCH_DOSED)
+        results.append(check("Q24b", not dosed, f"Batch_Dosed = {dosed} with an empty tank in WAIT_DEMAND (expected False)"))
+        plc.write(HR_BUFFER_LEVEL, 700)
+        reach("Q25", 10, 1, "buffer 700 after the empty tank was forgotten: a new batch is dosed")
+        plc.write(HR_MODE_REQ, MODE_STOP)
+        time.sleep(SETTLE)
+        plc.write(HR_MIX_LEVEL, 6)  # one litre above MixEmpty: product is left, never dilute it
+        plc.write(HR_BUFFER_LEVEL, 1500)
+        plc.coil(COIL_BATCH_DOSED, True)
+        plc.write(HR_MODE_REQ, MODE_AUTO)
+        time.sleep(SETTLE)
+        plc.cmd(START)
+        ok, seen, _ = plc.wait_step(30, 2)
+        results.append(check("Q26", ok and 10 not in seen, f"Batch_Dosed TRUE, MixLevel 6 -> seen {seen} (expected 30 without 10: resume)"))
+        plc.write(HR_MIX_LEVEL, 0)
+        plc.coil(COIL_BATCH_DOSED, False)
 
         # ---------- Q22/Q23 FAULT exit ----------
         plc.write(HR_STEP, 900)

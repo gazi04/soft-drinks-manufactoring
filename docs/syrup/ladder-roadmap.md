@@ -126,3 +126,18 @@ Section 6, in this order (as the filler):
 
 - Run all stage scripts once more (regression), then the Python simulator takes over (`docs/simulator/roadmap.md`: a `machines/syrup.py` physics class, a second PLC client, copying `Product_Available` from this PLC to the filler's `%MX1.0` instead of holding it TRUE).
 - The first **PLC ↔ PLC** demo (syllabus week XIII): stop the syrup room in Manual with an almost empty buffer → `Product_Available` FALSE → filler **Starved** in WORK; Start → batch → buffer fills → filler continues by itself.
+
+## Change: resume only with liquid in the tank (2026-11-28)
+
+**Problem.** Every `uv run simulator` start on 2026-11-28 ended in `Alm_CoolTimeout` ~88 s later: `Batch_Dosed` was still TRUE from a batch stopped half way, so WAIT_DEMAND jumped to MIX (no dosing), but the new simulator run had an empty mixing tank. Nothing to cool → COOL timed out after 60 s → FAULT. The PLC trusted its memory over the level sensor (first seen 2026-11-13, then only worked around: "let the batch end before restarting the simulator").
+
+**Change (two rungs, no new variable).** Written by `tools/ladder/stages/gen_syrup_resume_level.py`:
+
+| Rung | Before | After |
+| --- | --- | --- |
+| 43, transition 5 → 30 | `Seq_Enable`, NOT `Stop_Request`, `Step_Wait`, `Batch_Dosed` → MOVE 30 → `Step` | same + **NOT `Tank_Empty`** |
+| 54, `Batch_Dosed` (R) | `Step_Transfer`, `Tank_Empty` → (R) | (**`Step_Transfer` OR `Step_Wait`**), `Tank_Empty` → (R) |
+
+Why both: with only rung 43, the 5 → 10 rung (44, NOT `Batch_Dosed`) is blocked as well and the machine waits forever. Rung 43 runs before rung 54, so it needs its own NOT `Tank_Empty`, else it resumes in the same scan before the reset. Scan 1 in WAIT_DEMAND resets the bit, scan 2 rung 44 decides as for a new batch. `Tank_Empty` (`MixLevel <= MixEmpty`, 5 L) is the same compare TRANSFER uses; a part-transferred batch (6 L and more) is still resumed at MIX.
+
+**Test** (`test_syrup_sequencer.py`): Q24 `Batch_Dosed` TRUE + MixLevel 5 + buffer full → stays 5, bit reset; Q25 buffer 700 → 10; Q26 `Batch_Dosed` TRUE + MixLevel 6 → 30 without 10. Q24 / Q25 must fail on the old program. Offline (2026-11-28, the fake PLC of `tools/ladder/bm_ladder.py` with `TO_TIME` and a CTU without `R` patched in a scratch copy): old program Q24 / Q24b / Q25 FAIL (resumes at MIX: seen 30, 40, 50), new program sequencer 30/30, stage1 7/7, stage2 8/8, hysteresis 21/21, outputs 36/36, stop_state 36/36, alarms --quick 15/15. Live (2026-11-28, uploaded): `run_syrup.py --quick` all 10 scripts passed (sequencer 30/30); the original bug with `Batch_Dosed` written TRUE and a new `uv run simulator --headless` run: IDLE -> DOSE_WATER -> DOSE_SYRUP -> MIX -> COOL (29 s) -> CARBONATE -> TRANSFER -> WAIT_DEMAND, BatchCount +1, no `Alm_CoolTimeout`.

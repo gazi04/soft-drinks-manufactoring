@@ -93,7 +93,7 @@ Steps are numbered in tens so a step can be inserted later without renumbering.
 | Step | Name | Outputs ON (before interlocks) | Go to next when | Timeout → FAULT |
 | --- | --- | --- | --- | --- |
 | 0 | IDLE | – | Auto AND Start AND no FAULT alarm → 5 | – |
-| 5 | WAIT_DEMAND | – | `Batch_Dosed` → 30; else (`BufferLevel < BufferLow` AND `Ingredients_OK`) OR `MixLevel > MixEmpty` → 10 | – |
+| 5 | WAIT_DEMAND | – | `Batch_Dosed` AND `MixLevel > MixEmpty` → 30 (`Batch_Dosed` with an empty tank: reset it); else (`BufferLevel < BufferLow` AND `Ingredients_OK`) OR `MixLevel > MixEmpty` → 10 | – |
 | 10 | DOSE_WATER | WaterPump | `MixLevel ≥ WaterBatch` → 20 | `DoseTimeout` (pump failure) |
 | 20 | DOSE_SYRUP | SyrupPump | `MixLevel ≥ DoseTarget` → 30, set `Batch_Dosed` | `DoseTimeout` (pump failure) |
 | 30 | MIX | Agitator | `Mix_Timer.Q` (MixTime) → 40 | – |
@@ -199,6 +199,8 @@ After Reset → IDLE → Start, the machine goes through WAIT_DEMAND, which look
 - **But:** a partly transferred, finished batch also has a low level, and dosing water into it would dilute the drink. So the PLC remembers one fact: `Batch_Dosed` (%MX3.3), set at the end of DOSE_SYRUP, reset at the end of TRANSFER. If it is TRUE, the batch restarts at MIX (re-mix, re-cool, re-carbonate, transfer the rest).
 
 `Batch_Dosed` is material tracking like the filler's `Entry_Load`, with the same limit: it is not retained, so after a PLC restart with product in the tank the PLC does not know whether the syrup was dosed.
+
+**The level sensor has the last word (change 2026-11-28).** The memory bit can also be wrong the other way: the PLC keeps running while the tank is drained by hand, or a new simulator run starts with an empty tank. Before, WAIT_DEMAND trusted the bit, resumed at MIX and tried to cool an empty tank until `Alm_CoolTimeout` (60 s). Now 5 → 30 needs `Batch_Dosed` AND `MixLevel > MixEmpty`; with an empty tank WAIT_DEMAND resets `Batch_Dosed` and decides as for a new batch (dose when the buffer needs one). A little product left (above `MixEmpty`) is still resumed, never diluted.
 
 ### 7. Interlocks (in Auto **and** Manual)
 
