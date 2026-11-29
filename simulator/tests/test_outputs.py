@@ -290,6 +290,13 @@ def manual_checks(client):
     r.append(check_outputs(client, "M3a Man_Fill, no bottle -> stays OFF (interlock S4)", []))
     set_coil(client, S4, True)
     r.append(check_outputs(client, "M3b Man_Fill + S4 -> FillValve", [FILL_VALVE]))
+    # INTERLOCK Fill_Reached (change 2026-11-29): manual fill only up to FillSetpoint, never overflows
+    setpoint = read_hr(client, FILL_SETPOINT)
+    write_hr(client, FILL_LEVEL, setpoint)
+    r.append(check_outputs(client, f"M3c Man_Fill + S4, level at the setpoint ({setpoint} ml) -> valve closes", []))
+    write_hr(client, FILL_LEVEL, setpoint - 1)
+    r.append(check_outputs(client, "M3d level 1 ml below the setpoint -> valve opens again (top-up)", [FILL_VALVE]))
+    write_hr(client, FILL_LEVEL, 0)
 
     # M4 index: INTERLOCK Ilk_Index (belt must not move while fill valve open)
     set_coil(client, MAN_INDEX, True)

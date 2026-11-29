@@ -21,6 +21,7 @@ uv run python ../tools/ladder/bm_ladder.py all                                  
 uv run python ../tools/ladder/bm_ladder.py test test_blowmoulder_outputs        # one script
 uv run python ../tools/ladder/bm_ladder.py test test_blowmoulder_alarms --quick # extra args go to the script
 uv run python ../tools/ladder/bm_ladder.py all --file /tmp/main.ld.stage9       # a dry-run output instead of the project
+uv run python ../tools/ladder/bm_ladder.py test test_index_door --file ../plcs/filler/pous/programs/main.ld  # the filler
 ```
 
 Run it from `simulator/` with `uv run`, because the test scripts import `pymodbus`.
@@ -45,7 +46,8 @@ B.check([r1, r2])                                   # every name declared, no da
 L.BM.write_text(L.join(B.head, body["rungs"] + [r1, r2]))   # or insert at the right index
 ```
 
-- Coil variants: `("coil", name, "set" | "reset")`; after a TON: `("ton", inst, PT, coil, "set")`.
+- Coil variants: `("coil", name, "set" | "reset")`; after a TON: `("ton", inst, PT, coil, "set")`; the coil after a
+  timer is optional (Q to the right rail); `("tp", inst, PT)` is the same with a TP (pulse timer).
 - Blocks with templates: SUB, ADD, MUL, DIV, LIMIT, EQ, GE, LE, LT, MOVE, TON, TO_DINT, TO_INT, FB_Motor,
   FB_Valve; CTU via `clone` of the packer's counter rung.
 
@@ -67,10 +69,10 @@ L.BM.write_text(L.join(B.head, body["rungs"] + [r1, r2]))   # or insert at the r
 ## What the fake PLC models
 
 - **Modelled:** contacts (NO, NC, P), coils (plain, set, reset), parallel branches, EQ / GE / LE / LT / GT,
-  ADD / SUB / MUL / DIV (INT wrap, division truncating toward 0), LIMIT, MOVE, TO_DINT / TO_INT, XOR, TON,
-  CTU, FB_Motor / FB_Valve (Out = request AND Enable).
+  ADD / SUB / MUL / DIV (INT wrap, division truncating toward 0), LIMIT, MOVE, TO_DINT / TO_INT / TO_TIME, XOR,
+  TON, TP, CTU (R may be unconnected), FB_Motor / FB_Valve (Out = request AND Enable).
 - **Timing:** a 20 ms task. A Modbus request between two scan boundaries runs no scan, as on the runtime.
-- **Not modelled:** TOF, TP, CTUD, located `%IX` inputs, retain. Add them in `OfflinePlc.scan` before
+- **Not modelled:** TOF, CTUD, located `%IX` inputs, retain. Add them in `OfflinePlc.scan` before
   using them.
 
 ## `stages/`
@@ -78,3 +80,12 @@ L.BM.write_text(L.join(B.head, body["rungs"] + [r1, r2]))   # or insert at the r
 `gen_bm_stage0.py` … `gen_bm_stage9.py` are the generators that built each stage. They are kept as worked
 examples. Each one checks that `main.ld` is at the stage before (number of rungs, last rung), so they
 don't run again on the finished program.
+
+Later changes to finished programs, same pattern (rungs replaced in place, dry run first, `--write` with the
+Editor closed):
+
+- `gen_syrup_resume_level.py` – syrup room, 2026-11-28: resume a dosed batch only with liquid in the tank.
+- `gen_filler_manual_interlocks.py` – filler, 2026-11-29: Manual door one pulse per press and not into a
+  loaded entry pocket, Manual fill only up to the setpoint. `--plant fill|door` writes a dry run with one
+  interlock left out, to show that the offline tests catch it. The filler scripts run offline with
+  `--file ../plcs/filler/pous/programs/main.ld` (every one passes; `all` is for the blow moulder only).

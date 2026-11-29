@@ -58,14 +58,14 @@ S1 (C1 full) is **not** a filler input: it is wired to the blow moulder.
 | RinseTime | INT (ms) | %MW31 | HR 1055 | Rinse duration |
 | CapTime | INT (ms) | %MW32 | HR 1056 | Capping duration |
 
-Manual buttons (hold-to-run, Manual mode only, interlocks still apply):
+Manual buttons (hold-to-run, Manual mode only, interlocks still apply; `Man_Door` gives one 0.5 s door pulse per press, since 2026-11-29):
 
 | Name | Type | Address | Modbus | Drives |
 | --- | --- | --- | --- | --- |
 | Man_C1 | BOOL | %MX2.0 | coil 8208 | ConveyerMotor1 |
-| Man_Door | BOOL | %MX2.1 | coil 8209 | DoorMotor |
+| Man_Door | BOOL | %MX2.1 | coil 8209 | DoorMotor (one pulse per press, only with `Entry_Load` FALSE) |
 | Man_Rinse | BOOL | %MX2.2 | coil 8210 | RinseValve |
-| Man_Fill | BOOL | %MX2.3 | coil 8211 | FillValve |
+| Man_Fill | BOOL | %MX2.3 | coil 8211 | FillValve (only with S4, only while `FillLevel` < `FillSetpoint`) |
 | Man_Cap | BOOL | %MX2.4 | coil 8212 | CapMotor |
 | Man_Index | BOOL | %MX2.5 | coil 8213 | IndexMotor |
 

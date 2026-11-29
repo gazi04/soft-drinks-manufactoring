@@ -44,8 +44,8 @@ uv run python tests/run_labeler.py         # ALL labeler PLC test scripts in one
 uv run python tests/test_signal_conditioning.py  # stage 3: Outfeed_Full filter + S6 edge (counted via GoodCount)
 uv run python tests/test_sequencer.py         # stage 4 (add --done with done bits forced in the debugger)
 uv run python tests/test_station_jobs.py      # stage 5a: done bits / job durations
-uv run python tests/test_outputs.py           # stage 5b: outputs, interlocks, manual mode (36 checks)
-uv run python tests/test_index_door.py        # stage 6: INDEX belt, door TP pulse, GoodCount (19 checks)
+uv run python tests/test_outputs.py           # stage 5b: outputs, interlocks, manual mode incl. fill only up to the setpoint (38 checks)
+uv run python tests/test_index_door.py        # stage 6: INDEX belt, door TP pulse, GoodCount, Manual door one pulse per press + Entry_Load interlock (23 checks)
 uv run python tests/test_stop_state.py        # stage 7: Stop at safe points, State word (29 checks)
 uv run python tests/test_alarms.py            # stage 8: alarms, timeouts, FAULT (25 checks, ~4 min; --quick skips the 2 min alarm)
 uv run python tests/test_estop_resume.py      # scenario: E-stop with a partly filled bottle, restart tops it up (16 checks)

@@ -2,8 +2,11 @@
 
 Needs these rungs of plcs/filler main running in the runtime:
     section 6  Req_Index = ((Mode_Auto AND Step_Index) OR (Mode_Manual AND Man_Index)) AND Ilk_Index
-               Door_TP: TP (PT = 500 ms), IN = Mode_Auto AND P(Step_Index) AND S2
-               Req_Door = Door_TP.Q OR (Mode_Manual AND Man_Door)
+               Door_TP: TP (PT = 500 ms), IN = (Mode_Auto AND P(Step_Index) AND S2
+                        OR Mode_Manual AND P(Man_Door) AND NOT Jog_Block) AND NOT Entry_Load
+               Req_Door = Door_TP.Q   (Manual too: one pulse = one bottle per press, interlock
+                        Entry_Load: no second bottle into a loaded entry pocket, change 2026-11-29)
+               Entry_Load: set by Req_Door, reset by S8_Edge (the belt moved one pitch)
                Mot_Door: FB_Motor, Run = Req_Door, Enable = Master_Enable, Out -> DoorMotor
     section 7  Good_Counter: CTU, CU = S6_Edge, PV = 32767, CV -> GoodCount (%MW53)
 
@@ -28,6 +31,7 @@ from test_outputs import (
 )
 
 GOOD_COUNT = 1077  # %MW53
+ENTRY_LOAD = 8217  # %MX3.1, entry pocket loaded by the door, belt not moved yet
 DOOR_PULSE = 0.5  # seconds, Door_TP PT
 PULSE_TOLERANCE = 0.15  # seconds; polling every 20 ms + Modbus round trips
 
@@ -151,15 +155,31 @@ def estop_checks(client):
     return r
 
 
+def press_man_door(client):
+    """Man_Door pressed (stays held), then measure the door pulse at once."""
+    client.write_coil(MAN_DOOR, True)
+    return measure_door_pulse(client)
+
+
 def manual_door_checks(client):
+    """Manual door interlock: one pulse per press, none into a loaded entry pocket."""
     r = []
     write_hr(client, MODE_REQ, 2)
-    set_coil(client, MAN_DOOR, True)
-    r.append(check_outputs(client, "M1a Manual, Man_Door held -> door open", [DOOR]))
-    time.sleep(1.0)
-    r.append(check("M1b held 1 s -> still open (no TP in Manual)", True, read_coil(client, DOOR)))
+    pulse_s8(client)  # an earlier check may have left Entry_Load set
+    r.append(check("M1a Manual, S8 edge -> Entry_Load FALSE", False, read_coil(client, ENTRY_LOAD)))
+    r.append(check_pulse("M1b Man_Door pressed -> one door pulse", press_man_door(client)))
+    r.append(check("M1c held 1 s more -> door stays closed (no hold-to-run)", True, door_stays_closed(client, 1.0)))
+    r.append(check("M1c' the pulse loaded the entry pocket -> Entry_Load TRUE", True, read_coil(client, ENTRY_LOAD)))
     set_coil(client, MAN_DOOR, False)
-    r.append(check_outputs(client, "M1c Man_Door released -> closed", []))
+    client.write_coil(MAN_DOOR, True)
+    r.append(check("M1d pressed again, pocket loaded -> door stays closed (interlock)", True,
+                   door_stays_closed(client, 1.0)))
+    set_coil(client, MAN_DOOR, False)
+    pulse_s8(client)
+    r.append(check("M1e belt moved one pitch (S8 edge) -> Entry_Load FALSE", False, read_coil(client, ENTRY_LOAD)))
+    r.append(check_pulse("M1f Man_Door pressed -> one pulse again", press_man_door(client)))
+    set_coil(client, MAN_DOOR, False)
+    pulse_s8(client)  # leave the entry pocket empty
     write_hr(client, MODE_REQ, 1)
     return r
 

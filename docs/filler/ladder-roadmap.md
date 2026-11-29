@@ -177,32 +177,34 @@ Set and reset never fight: while a button is held, J2 is false; when all are rel
    uv run python tests/test_outputs.py          # regression: 36 checks, manual part M1-M5
    ```
 
-## Change: manual interlocks for door and fill  *(planned – found in HMI stage 7.3, week VI: interlocks, week VIII: compare)*
+## Change: manual interlocks for door and fill  *(built 2026-11-29 – found in HMI stage 7.3, week VI: interlocks, week VIII: compare)*
 
-**Status:** open, not built yet. Found 2026-11-04 while operating the filler by hand from FUXA (HMI stage 7.3, scenario 9). In Auto both problems are already prevented; only the **Manual** branches miss the check. Auto does not change.
+**Status:** built 2026-11-29 (rungs 45, 49, 50 replaced in place, still 75 rungs), offline checked, uploaded and live checked (results in `progress.md`, log 2026-11-29). Found 2026-11-04 while operating the filler by hand from FUXA (HMI stage 7.3, scenario 9). In Auto both problems were already prevented; only the **Manual** branches missed the check. Auto does not change.
 
 An **interlock** is a condition in the PLC that blocks a command when carrying it out would cause damage – also in Manual, so an operator cannot break the machine by mistake.
 
 ### Finding 1 – Door: a second bottle falls into a loaded entry pocket
 - **Seen:** `Bottle 11 two bottles in one pocket (with Bottle 10), fell off` – Door was held while bottle 10 was still in the entry pocket.
-- **Why:** in Auto the door pulse needs `NOT Entry_Load` (the PLC's memory "entry pocket is loaded", set by the door, reset by the index cam edge `S8_Edge`). The Manual branch `Mode_Manual AND Man_Door` ignores it.
-- **Trap:** simply adding `NOT Entry_Load` to the hold-to-run branch does not work: the door sets `Entry_Load` in the same scan it opens, so the next scan closes the door again before the bottle has passed.
-- **Proposed fix (recommended):** in Manual the door also becomes a **pulse**, one bottle per press, through the same `Door_TP`:
+- **Why:** in Auto the door pulse needs `NOT Entry_Load` (the PLC's memory "entry pocket is loaded", set by the door, reset by the index cam edge `S8_Edge`). The Manual branch `Mode_Manual AND Man_Door` ignored it.
+- **Trap:** simply adding `NOT Entry_Load` to the hold-to-run branch does not work: the door sets `Entry_Load` (rung 51) in the same scan it opens, so the next scan closes the door again before the bottle has passed.
+- **Fix (built):** in Manual the door is also a **pulse**, one bottle per press, through the same `Door_TP`:
   ```
-  Door_TP.IN := ((Mode_Auto AND P(Step_Index) AND S2) OR (Mode_Manual AND P(Man_Door) AND NOT Jog_Block)) AND NOT Entry_Load
-  Req_Door   := Door_TP.Q          (the hold-to-run Manual branch is removed)
+  rung 49  Door_TP.IN := ((Mode_Auto AND P(Step_Index) AND S2) OR (Mode_Manual AND P(Man_Door) AND NOT Jog_Block)) AND NOT Entry_Load
+  rung 50  Req_Door   := Door_TP.Q          (the hold-to-run Manual branch is removed)
   ```
-  `P(Man_Door)` is a rising-edge contact. Holding the button longer no longer lets more bottles through. To verify before building: `S8_Edge` (and so the `Entry_Load` reset) also works when the belt is jogged in Manual.
-- **Alternative:** keep hold-to-run and set `Entry_Load` only when the door closes (falling edge of `Req_Door`). Weaker: one long press can still let two bottles through.
+  `P(Man_Door)` is a rising-edge contact: holding the button longer lets no more bottles through. The TP keeps its 0.5 s pulse although IN drops one scan later (Auto relies on the same). `S8_Edge` (rung 17) has no mode contact, so jogging the belt in Manual (`Man_Index`) resets `Entry_Load` and frees the door again.
+- **Operator sees:** Door = one bottle per press; a second press before the belt has indexed does nothing (the Entry pocket on the Filler screen shows *loaded*). A tap shorter than one scan can be lost (HMI issue I20).
 
 ### Finding 2 – Fill: manual fill overflows the bottle
 - **Seen:** `Bottle 7 filled to 811 ml` – Fill held too long (setpoint 500 ml).
-- **Why:** in Auto the valve closes at the setpoint (fill done bit). The Manual branch `Mode_Manual AND Man_Fill AND /Jog_Block AND S4` has no upper limit.
-- **Proposed fix:** one compare block in series in the Manual branch of the Fill request:
+- **Why:** in Auto the valve closes at the setpoint (fill done bit). The Manual branch `Mode_Manual AND Man_Fill AND /Jog_Block AND S4` had no upper limit.
+- **Fix (built):** one NC contact in series in the Manual branch of the Fill request (rung 45):
   ```
-  Req_Fill := (Auto branch, unchanged) OR (Mode_Manual AND Man_Fill AND NOT Jog_Block AND S4 AND FillLevel < FillSetpoint)
+  Req_Fill := (Auto branch, unchanged) OR (Mode_Manual AND Man_Fill AND NOT Jog_Block AND S4 AND NOT Fill_Reached)
   ```
-  `LT` with `IN1 = FillLevel`, `IN2 = FillSetpoint` (both INT in ml, no conversion). Check that `LT` is in the Editor v4 library before building. A bottle can then be topped up by hand, but never past the setpoint.
+  The first plan was a new `LT` block (`FillLevel < FillSetpoint`); rung 28 already computes `Fill_Reached := FillLevel >= FillSetpoint` every scan, above rung 45, so `NOT Fill_Reached` is the same test without a new block. A bottle can be topped up by hand, but never past the setpoint.
 
-### Test (to write when built)
-New script or extension of `test_jog_watchdog.py` / `test_outputs.py` manual part: (1) door press with `Entry_Load` TRUE → door stays closed; (2) one long door press → exactly one pulse; (3) `Man_Fill` held with `FillLevel` ≥ `FillSetpoint` → valve closed; below it → valve open. Regression: `test_outputs.py` 36, `test_jog_watchdog.py` 9, `test_scenarios.py manual`.
+### How it was built and tested
+- Rungs written by `tools/ladder/stages/gen_filler_manual_interlocks.py` (dry run, then `--write` with the Editor closed); declaration comments of `Man_Door` / `Man_Fill` updated.
+- Tests: `test_index_door.py` M1a–M1f (one pulse per press although held, a second press with `Entry_Load` TRUE keeps the door closed, the S8 edge frees it; 23 checks), `test_outputs.py` M3c / M3d (valve closes at the setpoint, opens again 1 ml below; 38 checks), `test_scenarios.py manual` (bottle 2 stays outside while Door is held 2 s with the pocket loaded; Fill held 7 s stops at the setpoint).
+- Offline (`tools/ladder/bm_ladder.py`, the fake PLC now also models TP and TO_TIME): the old program fails the new checks (M1b–M1f, M3c), the new one passes every filler script; planted bugs (drop `NOT Fill_Reached` / `NOT Entry_Load`) fail exactly M3c / M1d.

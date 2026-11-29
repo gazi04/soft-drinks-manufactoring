@@ -176,7 +176,7 @@ NO_LINK = "#dedede"  # E-stop segment of a PLC FUXA is not connected to: unknown
 
 CMD_BUTTONS = (("Start", 1), ("Stop", 2), ("Reset", 3))
 MANUAL = 2  # ModeReq value of Manual
-# hold-to-run buttons: (label, Man_* tag)
+# manual buttons: (label, Man_* tag); hold-to-run, except Door: the PLC gives one pulse per press (2026-11-29)
 MANUAL_BUTTONS = (("C1", "Man_C1"), ("Door", "Man_Door"), ("Rinse", "Man_Rinse"),
                   ("Fill", "Man_Fill"), ("Cap", "Man_Cap"), ("Index", "Man_Index"))
 MODE_BUTTONS = (("Auto", 1), ("Manual", 2), ("Stop", 0))
@@ -468,7 +468,7 @@ def setpoint_box(b: Builder) -> None:
 
 def manual_box(b: Builder) -> None:
     b.add(fs.rect(596, 420, 668, 280, "#dcdcdc", rx=6))
-    b.add(fs.text(612, 450, "Manual (hold to run)", size=15, bold=True))
+    b.add(fs.text(612, 450, "Manual (hold to run; Door: one bottle per press)", size=15, bold=True))
     # jog watchdog (PLC, issue I3): a button held > 10 s, e.g. a page closed while pressing it
     b.add(fs.conditional_text("manual_blocked", T("Jog_Block"), 1, 1, 612, 610,
                               "Manual blocked: a button was held > 10 s (or a page was closed). Release all buttons.",
@@ -479,8 +479,10 @@ def manual_box(b: Builder) -> None:
     for i, (label, tag) in enumerate(MANUAL_BUTTONS):
         x, y = 612 + (i % 3) * 150, 475 + (i // 3) * 64
         b.add(fs.hold_button(f"man_{label.lower()}", label, x, y, 136, 48, T(tag), T("ModeReq"), MANUAL, MANUAL))
-    b.add(fs.text(612, 630, "Interlocks (checked by the PLC): Fill only with a bottle at S4;", size=12, color=MUTED))
-    b.add(fs.text(612, 650, "Index only with all valves closed and the cap head stopped.", size=12, color=MUTED))
+    b.add(fs.text(612, 630, "Interlocks (checked by the PLC): Fill only with a bottle at S4, up to the setpoint;",
+                  size=12, color=MUTED))
+    b.add(fs.text(612, 650, "Door only into an empty entry pocket; Index only with valves closed, cap head stopped.",
+                  size=12, color=MUTED))
     b.add(fs.text(612, 676, "A button acts only while it is held (released when the pointer leaves it).",
                   size=12, color=MUTED))
 

@@ -17,9 +17,9 @@ PROGRAM main
     RinseTime : INT AT %MW31 := 2000; (* HMI setpoint: rinse duration, ms *)
     CapTime : INT AT %MW32 := 1500; (* HMI setpoint: capping duration, ms *)
     Man_C1 : BOOL AT %MX2.0 := FALSE; (* HMI manual button (hold-to-run): C1 infeed conveyor *)
-    Man_Door : BOOL AT %MX2.1 := FALSE; (* HMI manual button (hold-to-run): entry door *)
+    Man_Door : BOOL AT %MX2.1 := FALSE; (* HMI manual button: entry door, one 0.5 s pulse (one bottle) per press, not into a loaded entry pocket (Entry_Load) *)
     Man_Rinse : BOOL AT %MX2.2 := FALSE; (* HMI manual button (hold-to-run): rinse valve *)
-    Man_Fill : BOOL AT %MX2.3 := FALSE; (* HMI manual button (hold-to-run): fill valve, only with a bottle at S4 (interlock) *)
+    Man_Fill : BOOL AT %MX2.3 := FALSE; (* HMI manual button (hold-to-run): fill valve, only with a bottle at S4 and up to FillSetpoint (interlocks) *)
     Man_Cap : BOOL AT %MX2.4 := FALSE; (* HMI manual button (hold-to-run): capping head *)
     Man_Index : BOOL AT %MX2.5 := FALSE; (* HMI manual button (hold-to-run): internal belt, only while Ilk_Index (interlock) *)
     ConveyerMotor1 : BOOL AT %QX0.0 := FALSE; (* Output: C1 infeed conveyor motor (runs continuously, bottles queue at the door) *)
@@ -53687,8 +53687,8 @@ PROGRAM main
       "handleBranches": []
     },
     {
-      "id": "rung_main_5eda6997-2455-40a8-922b-13516ba69c80",
-      "comment": "Fill request = Auto branch (WORK, bottle at S4, not full, product available) OR Manual branch (Man_Fill held). INTERLOCK: manual fill only with a bottle at S4, otherwise product goes on the floor. No product in Auto = valve closed, machine waits (Starved). Manual branch also needs NOT Jog_Block (jog watchdog).",
+      "id": "rung_main_79979a53-6c08-4c2f-be3a-5f47da379c10",
+      "comment": "Fill request = Auto branch (WORK, bottle at S4, not full, product available) OR Manual branch (Man_Fill held, hold-to-run). INTERLOCKS in Manual: only with a bottle at S4 (otherwise product goes on the floor) and only up to the setpoint (NOT Fill_Reached, rung 28: FillLevel >= FillSetpoint), so a bottle can be topped up by hand but never overflows. No product in Auto = valve closed, machine waits (Starved). Manual branch also needs NOT Jog_Block (jog watchdog).",
       "defaultBounds": [
         300,
         100
@@ -53698,9 +53698,10 @@ PROGRAM main
         174
       ],
       "selectedNodes": [],
+      "handleBranches": [],
       "nodes": [
         {
-          "id": "left-rail-rung_main_8840d037-101e-4c8d-aacb-06941683b863",
+          "id": "left-rail-rung_main_79979a53-6c08-4c2f-be3a-5f47da379c10",
           "type": "powerRail",
           "position": {
             "x": 0,
@@ -53766,7 +53767,7 @@ PROGRAM main
                 "right": -3
               }
             },
-            "numericId": "8700254",
+            "numericId": "2608274",
             "variant": "left",
             "variable": {
               "name": ""
@@ -53788,7 +53789,7 @@ PROGRAM main
           "dragging": false
         },
         {
-          "id": "PARALLEL_5b1584e0-e60f-4f8b-a431-88e770c3eeab",
+          "id": "PARALLEL_OPEN_ee0809d0-9ec8-4098-82de-9624df3ae244",
           "type": "parallel",
           "position": {
             "x": 23,
@@ -53816,8 +53817,8 @@ PROGRAM main
               },
               {
                 "glbPosition": {
-                  "x": 27,
-                  "y": 50
+                  "x": 25,
+                  "y": 49
                 },
                 "relPosition": {
                   "x": 2,
@@ -53851,8 +53852,8 @@ PROGRAM main
               },
               {
                 "glbPosition": {
-                  "x": 27,
-                  "y": 50
+                  "x": 25,
+                  "y": 51
                 },
                 "relPosition": {
                   "x": 2,
@@ -53888,8 +53889,8 @@ PROGRAM main
               },
               {
                 "glbPosition": {
-                  "x": 27,
-                  "y": 50
+                  "x": 25,
+                  "y": 49
                 },
                 "relPosition": {
                   "x": 2,
@@ -53925,8 +53926,8 @@ PROGRAM main
               },
               {
                 "glbPosition": {
-                  "x": 27,
-                  "y": 50
+                  "x": 25,
+                  "y": 51
                 },
                 "relPosition": {
                   "x": 2,
@@ -53977,7 +53978,7 @@ PROGRAM main
                 "right": 3
               }
             },
-            "numericId": "7302964",
+            "numericId": "1674102",
             "parallelInputConnector": {
               "glbPosition": {
                 "x": 27,
@@ -54012,7 +54013,7 @@ PROGRAM main
                 "bottom": 1
               }
             },
-            "parallelCloseReference": "PARALLEL_1aada28e-e495-4224-9553-43ce02f7ef41",
+            "parallelCloseReference": "PARALLEL_CLOSE_3fd6bd31-84ca-40b2-8441-eec039c81171",
             "type": "open",
             "variable": {
               "name": ""
@@ -54034,7 +54035,253 @@ PROGRAM main
           "dragging": false
         },
         {
-          "id": "CONTACT_748e0e25-9b93-4bd3-9382-b448f902dabf",
+          "id": "PARALLEL_CLOSE_3fd6bd31-84ca-40b2-8441-eec039c81171",
+          "type": "parallel",
+          "position": {
+            "x": 597,
+            "y": 49
+          },
+          "data": {
+            "handles": [
+              {
+                "glbPosition": {
+                  "x": 597,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 1
+                },
+                "id": "input",
+                "position": "left",
+                "type": "target",
+                "isConnectable": false,
+                "style": {
+                  "visibility": "hidden",
+                  "left": 3
+                }
+              },
+              {
+                "glbPosition": {
+                  "x": 599,
+                  "y": 51
+                },
+                "relPosition": {
+                  "x": 2,
+                  "y": 2
+                },
+                "id": "input-down",
+                "position": "bottom",
+                "type": "target",
+                "isConnectable": false,
+                "style": {
+                  "bottom": 1
+                }
+              },
+              {
+                "glbPosition": {
+                  "x": 601,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 4,
+                  "y": 1
+                },
+                "id": "output-right",
+                "position": "right",
+                "type": "source",
+                "isConnectable": false,
+                "style": {
+                  "visibility": "hidden",
+                  "right": 3
+                }
+              },
+              {
+                "glbPosition": {
+                  "x": 599,
+                  "y": 49
+                },
+                "relPosition": {
+                  "x": 2,
+                  "y": 0
+                },
+                "id": "output-top",
+                "position": "top",
+                "type": "source",
+                "isConnectable": false,
+                "style": {
+                  "top": 1
+                }
+              }
+            ],
+            "inputHandles": [
+              {
+                "glbPosition": {
+                  "x": 597,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 1
+                },
+                "id": "input",
+                "position": "left",
+                "type": "target",
+                "isConnectable": false,
+                "style": {
+                  "visibility": "hidden",
+                  "left": 3
+                }
+              },
+              {
+                "glbPosition": {
+                  "x": 599,
+                  "y": 51
+                },
+                "relPosition": {
+                  "x": 2,
+                  "y": 2
+                },
+                "id": "input-down",
+                "position": "bottom",
+                "type": "target",
+                "isConnectable": false,
+                "style": {
+                  "bottom": 1
+                }
+              }
+            ],
+            "outputHandles": [
+              {
+                "glbPosition": {
+                  "x": 601,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 4,
+                  "y": 1
+                },
+                "id": "output-right",
+                "position": "right",
+                "type": "source",
+                "isConnectable": false,
+                "style": {
+                  "visibility": "hidden",
+                  "right": 3
+                }
+              },
+              {
+                "glbPosition": {
+                  "x": 599,
+                  "y": 49
+                },
+                "relPosition": {
+                  "x": 2,
+                  "y": 0
+                },
+                "id": "output-top",
+                "position": "top",
+                "type": "source",
+                "isConnectable": false,
+                "style": {
+                  "top": 1
+                }
+              }
+            ],
+            "inputConnector": {
+              "glbPosition": {
+                "x": 597,
+                "y": 50
+              },
+              "relPosition": {
+                "x": 0,
+                "y": 1
+              },
+              "id": "input",
+              "position": "left",
+              "type": "target",
+              "isConnectable": false,
+              "style": {
+                "visibility": "hidden",
+                "left": 3
+              }
+            },
+            "outputConnector": {
+              "glbPosition": {
+                "x": 601,
+                "y": 50
+              },
+              "relPosition": {
+                "x": 4,
+                "y": 1
+              },
+              "id": "output-right",
+              "position": "right",
+              "type": "source",
+              "isConnectable": false,
+              "style": {
+                "visibility": "hidden",
+                "right": 3
+              }
+            },
+            "numericId": "8073979",
+            "parallelInputConnector": {
+              "glbPosition": {
+                "x": 487,
+                "y": 50
+              },
+              "relPosition": {
+                "x": 2,
+                "y": 2
+              },
+              "id": "input-down",
+              "position": "bottom",
+              "type": "target",
+              "isConnectable": false,
+              "style": {
+                "bottom": 1
+              }
+            },
+            "parallelOutputConnector": {
+              "glbPosition": {
+                "x": 487,
+                "y": 50
+              },
+              "relPosition": {
+                "x": 2,
+                "y": 0
+              },
+              "id": "output-top",
+              "position": "top",
+              "type": "source",
+              "isConnectable": false,
+              "style": {
+                "top": 1
+              }
+            },
+            "parallelOpenReference": "PARALLEL_OPEN_ee0809d0-9ec8-4098-82de-9624df3ae244",
+            "type": "close",
+            "variable": {
+              "name": ""
+            },
+            "executionOrder": 0,
+            "draggable": false,
+            "selectable": false,
+            "deletable": false
+          },
+          "width": 4,
+          "height": 2,
+          "measured": {
+            "width": 4,
+            "height": 2
+          },
+          "draggable": false,
+          "selectable": false,
+          "selected": false,
+          "dragging": false
+        },
+        {
+          "id": "CONTACT_90b1a6b9-6a9c-436e-873e-ce8072e948cc",
           "type": "contact",
           "position": {
             "x": 72,
@@ -54150,9 +54397,18 @@ PROGRAM main
                 "right": -3
               }
             },
-            "numericId": "10799959",
+            "numericId": "1682850",
             "variable": {
-              "name": "Mode_Auto"
+              "id": "",
+              "name": "Mode_Auto",
+              "type": {
+                "definition": "base-type",
+                "value": "BOOL"
+              },
+              "class": "local",
+              "location": "",
+              "documentation": "Decoded ModeReq = 1: the sequencer controls the machine",
+              "debug": false
             },
             "executionOrder": 0,
             "draggable": true,
@@ -54171,7 +54427,7 @@ PROGRAM main
           "dragging": false
         },
         {
-          "id": "CONTACT_a7318d1e-96c6-4210-8e05-636b482e3f8f",
+          "id": "CONTACT_d98bc9e7-cc57-4347-a087-46947b1ee681",
           "type": "contact",
           "position": {
             "x": 186,
@@ -54287,9 +54543,18 @@ PROGRAM main
                 "right": -3
               }
             },
-            "numericId": "10041173",
+            "numericId": "5700600",
             "variable": {
-              "name": "Step_Work"
+              "id": "",
+              "name": "Step_Work",
+              "type": {
+                "definition": "base-type",
+                "value": "BOOL"
+              },
+              "class": "local",
+              "location": "",
+              "documentation": "Step decode: Step = 10 (start-of-scan value)",
+              "debug": false
             },
             "executionOrder": 0,
             "draggable": true,
@@ -54308,7 +54573,7 @@ PROGRAM main
           "dragging": false
         },
         {
-          "id": "CONTACT_8bb8b358-4001-4219-bdfa-7536314910b8",
+          "id": "CONTACT_007c442a-5180-4736-b6de-103d333210d0",
           "type": "contact",
           "position": {
             "x": 300,
@@ -54424,9 +54689,18 @@ PROGRAM main
                 "right": -3
               }
             },
-            "numericId": "4497444",
+            "numericId": "8052729",
             "variable": {
-              "name": "S4"
+              "id": "",
+              "name": "S4",
+              "type": {
+                "definition": "base-type",
+                "value": "BOOL"
+              },
+              "class": "local",
+              "location": "%MX0.2",
+              "documentation": "Sensor: bottle at the fill station",
+              "debug": false
             },
             "executionOrder": 0,
             "draggable": true,
@@ -54445,7 +54719,7 @@ PROGRAM main
           "dragging": false
         },
         {
-          "id": "CONTACT_f4ccb842-876b-45ff-9fdb-4f91ff56789f",
+          "id": "CONTACT_fa4fc7a2-6d94-4d8f-a40a-f9a67fd6cc9e",
           "type": "contact",
           "position": {
             "x": 414,
@@ -54561,9 +54835,18 @@ PROGRAM main
                 "right": -3
               }
             },
-            "numericId": "3105960",
+            "numericId": "6979770",
             "variable": {
-              "name": "Fill_Done"
+              "id": "",
+              "name": "Fill_Done",
+              "type": {
+                "definition": "base-type",
+                "value": "BOOL"
+              },
+              "class": "local",
+              "location": "",
+              "documentation": "Fill job finished: no bottle at S4 OR level reached",
+              "debug": false
             },
             "executionOrder": 0,
             "draggable": true,
@@ -54582,7 +54865,7 @@ PROGRAM main
           "dragging": false
         },
         {
-          "id": "CONTACT_a95a3607-840b-49e3-ae48-30767f2bd7b7",
+          "id": "CONTACT_dad7b504-4973-4698-9fc6-64a4db5775bc",
           "type": "contact",
           "position": {
             "x": 528,
@@ -54698,7 +54981,7 @@ PROGRAM main
                 "right": -3
               }
             },
-            "numericId": "1010188",
+            "numericId": "5287254",
             "variable": {
               "id": "",
               "name": "Product_Available",
@@ -54707,8 +54990,8 @@ PROGRAM main
                 "value": "BOOL"
               },
               "class": "local",
-              "location": "",
-              "documentation": "",
+              "location": "%MX1.0",
+              "documentation": "Interface from the syrup room: carbonated product ready",
               "debug": false
             },
             "executionOrder": 0,
@@ -54728,7 +55011,7 @@ PROGRAM main
           "dragging": false
         },
         {
-          "id": "CONTACT_0c9941bd-f3a8-461a-b4ae-08f33f64d28d",
+          "id": "CONTACT_2794ee99-f683-455e-bd8f-6503b94b363e",
           "type": "contact",
           "position": {
             "x": 72,
@@ -54844,7 +55127,7 @@ PROGRAM main
                 "right": -3
               }
             },
-            "numericId": "4479216",
+            "numericId": "1077546",
             "variable": {
               "id": "",
               "name": "Mode_Manual",
@@ -54854,7 +55137,7 @@ PROGRAM main
               },
               "class": "local",
               "location": "",
-              "documentation": "",
+              "documentation": "Decoded ModeReq = 2: the operator jogs single actuators",
               "debug": false
             },
             "executionOrder": 0,
@@ -54874,7 +55157,7 @@ PROGRAM main
           "dragging": false
         },
         {
-          "id": "CONTACT_4382d97e-3a05-4062-92c2-37147cce3cf1",
+          "id": "CONTACT_376db2ba-6831-4da7-afa8-84b97b549bd1",
           "type": "contact",
           "position": {
             "x": 186,
@@ -54990,9 +55273,18 @@ PROGRAM main
                 "right": -3
               }
             },
-            "numericId": "4440885",
+            "numericId": "6150993",
             "variable": {
-              "name": "Man_Fill"
+              "id": "",
+              "name": "Man_Fill",
+              "type": {
+                "definition": "base-type",
+                "value": "BOOL"
+              },
+              "class": "local",
+              "location": "%MX2.3",
+              "documentation": "HMI manual button (hold-to-run): fill valve, only with a bottle at S4 and up to FillSetpoint (interlocks)",
+              "debug": false
             },
             "executionOrder": 0,
             "draggable": true,
@@ -55011,7 +55303,7 @@ PROGRAM main
           "dragging": false
         },
         {
-          "id": "CONTACT_f0e747c7-5991-46b0-b144-eb13d038b5d8",
+          "id": "CONTACT_69ddc5c0-7b37-4ac3-9ab2-4a61277e5149",
           "type": "contact",
           "position": {
             "x": 300,
@@ -55127,7 +55419,7 @@ PROGRAM main
                 "right": -3
               }
             },
-            "numericId": "4689302",
+            "numericId": "4949784",
             "variable": {
               "id": "",
               "name": "Jog_Block",
@@ -55136,8 +55428,8 @@ PROGRAM main
                 "value": "BOOL"
               },
               "class": "local",
-              "location": "",
-              "documentation": "",
+              "location": "%MX3.2",
+              "documentation": "Jog watchdog (HMI issue I3): a manual button held > 10 s, e.g. HMI page closed while pressing it. Manual outputs ignored until all Man_* are released",
               "debug": false
             },
             "executionOrder": 0,
@@ -55157,7 +55449,7 @@ PROGRAM main
           "dragging": false
         },
         {
-          "id": "CONTACT_d832471c-955b-4d2e-a37d-b5dd0193fac1",
+          "id": "CONTACT_9c608048-1134-432f-bfab-acd1d5f4f0fc",
           "type": "contact",
           "position": {
             "x": 414,
@@ -55273,9 +55565,18 @@ PROGRAM main
                 "right": -3
               }
             },
-            "numericId": "6162625",
+            "numericId": "4980193",
             "variable": {
-              "name": "S4"
+              "id": "",
+              "name": "S4",
+              "type": {
+                "definition": "base-type",
+                "value": "BOOL"
+              },
+              "class": "local",
+              "location": "%MX0.2",
+              "documentation": "Sensor: bottle at the fill station",
+              "debug": false
             },
             "executionOrder": 0,
             "draggable": true,
@@ -55294,253 +55595,153 @@ PROGRAM main
           "dragging": false
         },
         {
-          "id": "PARALLEL_1aada28e-e495-4224-9553-43ce02f7ef41",
-          "type": "parallel",
+          "id": "CONTACT_f7f5c115-a2a7-4f53-85d3-8976f0aaa184",
+          "type": "contact",
           "position": {
-            "x": 597,
-            "y": 49
+            "x": 528,
+            "y": 130
           },
           "data": {
             "handles": [
               {
                 "glbPosition": {
-                  "x": 597,
-                  "y": 50
+                  "x": 528,
+                  "y": 142
                 },
                 "relPosition": {
                   "x": 0,
-                  "y": 1
+                  "y": 12
                 },
                 "id": "input",
                 "position": "left",
-                "type": "target",
                 "isConnectable": false,
+                "type": "target",
                 "style": {
-                  "visibility": "hidden",
-                  "left": 3
+                  "left": -3
                 }
               },
               {
                 "glbPosition": {
-                  "x": 601,
-                  "y": 50
+                  "x": 552,
+                  "y": 142
                 },
                 "relPosition": {
-                  "x": 2,
-                  "y": 2
+                  "x": 24,
+                  "y": 12
                 },
-                "id": "input-down",
-                "position": "bottom",
-                "type": "target",
-                "isConnectable": false,
-                "style": {
-                  "bottom": 1
-                }
-              },
-              {
-                "glbPosition": {
-                  "x": 601,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 4,
-                  "y": 1
-                },
-                "id": "output-right",
+                "id": "output",
                 "position": "right",
-                "type": "source",
                 "isConnectable": false,
-                "style": {
-                  "visibility": "hidden",
-                  "right": 3
-                }
-              },
-              {
-                "glbPosition": {
-                  "x": 601,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 2,
-                  "y": 0
-                },
-                "id": "output-top",
-                "position": "top",
                 "type": "source",
-                "isConnectable": false,
                 "style": {
-                  "top": 1
+                  "right": -3
                 }
               }
             ],
+            "variant": "negated",
             "inputHandles": [
               {
                 "glbPosition": {
-                  "x": 597,
-                  "y": 50
+                  "x": 528,
+                  "y": 142
                 },
                 "relPosition": {
                   "x": 0,
-                  "y": 1
+                  "y": 12
                 },
                 "id": "input",
                 "position": "left",
-                "type": "target",
                 "isConnectable": false,
-                "style": {
-                  "visibility": "hidden",
-                  "left": 3
-                }
-              },
-              {
-                "glbPosition": {
-                  "x": 601,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 2,
-                  "y": 2
-                },
-                "id": "input-down",
-                "position": "bottom",
                 "type": "target",
-                "isConnectable": false,
                 "style": {
-                  "bottom": 1
+                  "left": -3
                 }
               }
             ],
             "outputHandles": [
               {
                 "glbPosition": {
-                  "x": 601,
-                  "y": 50
+                  "x": 552,
+                  "y": 142
                 },
                 "relPosition": {
-                  "x": 4,
-                  "y": 1
+                  "x": 24,
+                  "y": 12
                 },
-                "id": "output-right",
+                "id": "output",
                 "position": "right",
-                "type": "source",
                 "isConnectable": false,
-                "style": {
-                  "visibility": "hidden",
-                  "right": 3
-                }
-              },
-              {
-                "glbPosition": {
-                  "x": 601,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 2,
-                  "y": 0
-                },
-                "id": "output-top",
-                "position": "top",
                 "type": "source",
-                "isConnectable": false,
                 "style": {
-                  "top": 1
+                  "right": -3
                 }
               }
             ],
             "inputConnector": {
               "glbPosition": {
-                "x": 597,
-                "y": 50
+                "x": 528,
+                "y": 142
               },
               "relPosition": {
                 "x": 0,
-                "y": 1
+                "y": 12
               },
               "id": "input",
               "position": "left",
-              "type": "target",
               "isConnectable": false,
+              "type": "target",
               "style": {
-                "visibility": "hidden",
-                "left": 3
+                "left": -3
               }
             },
             "outputConnector": {
               "glbPosition": {
-                "x": 601,
-                "y": 50
+                "x": 552,
+                "y": 142
               },
               "relPosition": {
-                "x": 4,
-                "y": 1
+                "x": 24,
+                "y": 12
               },
-              "id": "output-right",
+              "id": "output",
               "position": "right",
+              "isConnectable": false,
               "type": "source",
-              "isConnectable": false,
               "style": {
-                "visibility": "hidden",
-                "right": 3
+                "right": -3
               }
             },
-            "numericId": "5635352",
-            "parallelInputConnector": {
-              "glbPosition": {
-                "x": 601,
-                "y": 50
-              },
-              "relPosition": {
-                "x": 2,
-                "y": 2
-              },
-              "id": "input-down",
-              "position": "bottom",
-              "type": "target",
-              "isConnectable": false,
-              "style": {
-                "bottom": 1
-              }
-            },
-            "parallelOutputConnector": {
-              "glbPosition": {
-                "x": 601,
-                "y": 50
-              },
-              "relPosition": {
-                "x": 2,
-                "y": 0
-              },
-              "id": "output-top",
-              "position": "top",
-              "type": "source",
-              "isConnectable": false,
-              "style": {
-                "top": 1
-              }
-            },
-            "parallelOpenReference": "PARALLEL_5b1584e0-e60f-4f8b-a431-88e770c3eeab",
-            "type": "close",
+            "numericId": "7547126",
             "variable": {
-              "name": ""
+              "id": "",
+              "name": "Fill_Reached",
+              "type": {
+                "definition": "base-type",
+                "value": "BOOL"
+              },
+              "class": "local",
+              "location": "",
+              "documentation": "FillLevel >= FillSetpoint",
+              "debug": false
             },
             "executionOrder": 0,
-            "draggable": false,
-            "selectable": false,
-            "deletable": false
+            "draggable": true,
+            "selectable": true,
+            "deletable": true
           },
-          "width": 4,
-          "height": 2,
+          "width": 24,
+          "height": 24,
           "measured": {
-            "width": 4,
-            "height": 2
+            "width": 24,
+            "height": 24
           },
-          "draggable": false,
-          "selectable": false,
+          "draggable": true,
+          "selectable": true,
           "selected": false,
           "dragging": false
         },
         {
-          "id": "COIL_0bbffc4c-f30a-41a0-862e-c606454ba226",
+          "id": "COIL_7f818eb8-c023-4d86-a0cc-158700ba5c22",
           "type": "coil",
           "position": {
             "x": 646,
@@ -55656,9 +55857,18 @@ PROGRAM main
                 "right": -3
               }
             },
-            "numericId": "8448334",
+            "numericId": "6175693",
             "variable": {
-              "name": "Req_Fill"
+              "id": "",
+              "name": "Req_Fill",
+              "type": {
+                "definition": "base-type",
+                "value": "BOOL"
+              },
+              "class": "local",
+              "location": "",
+              "documentation": "Request fill valve (Auto job with product OR Man_Fill with bottle)",
+              "debug": false
             },
             "executionOrder": 0,
             "draggable": true,
@@ -55677,7 +55887,7 @@ PROGRAM main
           "dragging": false
         },
         {
-          "id": "right-rail-rung_main_8840d037-101e-4c8d-aacb-06941683b863",
+          "id": "right-rail-rung_main_79979a53-6c08-4c2f-be3a-5f47da379c10",
           "type": "powerRail",
           "position": {
             "x": 784,
@@ -55687,7 +55897,7 @@ PROGRAM main
             "handles": [
               {
                 "glbPosition": {
-                  "x": 297,
+                  "x": 787,
                   "y": 50
                 },
                 "relPosition": {
@@ -55701,14 +55911,13 @@ PROGRAM main
                 "style": {
                   "top": 20,
                   "left": -3
-                },
-                "x": 784
+                }
               }
             ],
             "inputHandles": [
               {
                 "glbPosition": {
-                  "x": 297,
+                  "x": 787,
                   "y": 50
                 },
                 "relPosition": {
@@ -55722,14 +55931,13 @@ PROGRAM main
                 "style": {
                   "top": 20,
                   "left": -3
-                },
-                "x": 670
+                }
               }
             ],
             "outputHandles": [],
             "inputConnector": {
               "glbPosition": {
-                "x": 297,
+                "x": 787,
                 "y": 50
               },
               "relPosition": {
@@ -55745,7 +55953,7 @@ PROGRAM main
                 "left": -3
               }
             },
-            "numericId": "1828523",
+            "numericId": "6878085",
             "variant": "right",
             "variable": {
               "name": ""
@@ -55769,105 +55977,111 @@ PROGRAM main
       ],
       "edges": [
         {
-          "id": "e_COIL_0bbffc4c-f30a-41a0-862e-c606454ba226_right-rail-rung_main_8840d037-101e-4c8d-aacb-06941683b863__output_right-rail",
-          "source": "COIL_0bbffc4c-f30a-41a0-862e-c606454ba226",
-          "target": "right-rail-rung_main_8840d037-101e-4c8d-aacb-06941683b863",
-          "sourceHandle": "output",
-          "targetHandle": "right-rail"
-        },
-        {
-          "id": "e_left-rail-rung_main_8840d037-101e-4c8d-aacb-06941683b863_PARALLEL_5b1584e0-e60f-4f8b-a431-88e770c3eeab__left-rail_input",
-          "source": "left-rail-rung_main_8840d037-101e-4c8d-aacb-06941683b863",
-          "target": "PARALLEL_5b1584e0-e60f-4f8b-a431-88e770c3eeab",
+          "id": "e_left-rail-rung_main_79979a53-6c08-4c2f-be3a-5f47da379c10_PARALLEL_OPEN_ee0809d0-9ec8-4098-82de-9624df3ae244__left-rail_input",
+          "source": "left-rail-rung_main_79979a53-6c08-4c2f-be3a-5f47da379c10",
+          "target": "PARALLEL_OPEN_ee0809d0-9ec8-4098-82de-9624df3ae244",
           "sourceHandle": "left-rail",
           "targetHandle": "input"
         },
         {
-          "id": "e_PARALLEL_5b1584e0-e60f-4f8b-a431-88e770c3eeab_CONTACT_748e0e25-9b93-4bd3-9382-b448f902dabf__output-right_input",
-          "source": "PARALLEL_5b1584e0-e60f-4f8b-a431-88e770c3eeab",
-          "target": "CONTACT_748e0e25-9b93-4bd3-9382-b448f902dabf",
+          "id": "e_PARALLEL_OPEN_ee0809d0-9ec8-4098-82de-9624df3ae244_CONTACT_90b1a6b9-6a9c-436e-873e-ce8072e948cc__output-right_input",
+          "source": "PARALLEL_OPEN_ee0809d0-9ec8-4098-82de-9624df3ae244",
+          "target": "CONTACT_90b1a6b9-6a9c-436e-873e-ce8072e948cc",
           "sourceHandle": "output-right",
           "targetHandle": "input"
         },
         {
-          "id": "e_PARALLEL_5b1584e0-e60f-4f8b-a431-88e770c3eeab_CONTACT_0c9941bd-f3a8-461a-b4ae-08f33f64d28d__output-down_input",
-          "source": "PARALLEL_5b1584e0-e60f-4f8b-a431-88e770c3eeab",
-          "target": "CONTACT_0c9941bd-f3a8-461a-b4ae-08f33f64d28d",
+          "id": "e_CONTACT_90b1a6b9-6a9c-436e-873e-ce8072e948cc_CONTACT_d98bc9e7-cc57-4347-a087-46947b1ee681__output_input",
+          "source": "CONTACT_90b1a6b9-6a9c-436e-873e-ce8072e948cc",
+          "target": "CONTACT_d98bc9e7-cc57-4347-a087-46947b1ee681",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "e_CONTACT_d98bc9e7-cc57-4347-a087-46947b1ee681_CONTACT_007c442a-5180-4736-b6de-103d333210d0__output_input",
+          "source": "CONTACT_d98bc9e7-cc57-4347-a087-46947b1ee681",
+          "target": "CONTACT_007c442a-5180-4736-b6de-103d333210d0",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "e_CONTACT_007c442a-5180-4736-b6de-103d333210d0_CONTACT_fa4fc7a2-6d94-4d8f-a40a-f9a67fd6cc9e__output_input",
+          "source": "CONTACT_007c442a-5180-4736-b6de-103d333210d0",
+          "target": "CONTACT_fa4fc7a2-6d94-4d8f-a40a-f9a67fd6cc9e",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "e_CONTACT_fa4fc7a2-6d94-4d8f-a40a-f9a67fd6cc9e_CONTACT_dad7b504-4973-4698-9fc6-64a4db5775bc__output_input",
+          "source": "CONTACT_fa4fc7a2-6d94-4d8f-a40a-f9a67fd6cc9e",
+          "target": "CONTACT_dad7b504-4973-4698-9fc6-64a4db5775bc",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "e_CONTACT_dad7b504-4973-4698-9fc6-64a4db5775bc_PARALLEL_CLOSE_3fd6bd31-84ca-40b2-8441-eec039c81171__output_input",
+          "source": "CONTACT_dad7b504-4973-4698-9fc6-64a4db5775bc",
+          "target": "PARALLEL_CLOSE_3fd6bd31-84ca-40b2-8441-eec039c81171",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "e_PARALLEL_OPEN_ee0809d0-9ec8-4098-82de-9624df3ae244_CONTACT_2794ee99-f683-455e-bd8f-6503b94b363e__output-down_input",
+          "source": "PARALLEL_OPEN_ee0809d0-9ec8-4098-82de-9624df3ae244",
+          "target": "CONTACT_2794ee99-f683-455e-bd8f-6503b94b363e",
           "sourceHandle": "output-down",
           "targetHandle": "input"
         },
         {
-          "id": "e_CONTACT_0c9941bd-f3a8-461a-b4ae-08f33f64d28d_CONTACT_4382d97e-3a05-4062-92c2-37147cce3cf1__output_input",
-          "source": "CONTACT_0c9941bd-f3a8-461a-b4ae-08f33f64d28d",
-          "target": "CONTACT_4382d97e-3a05-4062-92c2-37147cce3cf1",
+          "id": "e_CONTACT_2794ee99-f683-455e-bd8f-6503b94b363e_CONTACT_376db2ba-6831-4da7-afa8-84b97b549bd1__output_input",
+          "source": "CONTACT_2794ee99-f683-455e-bd8f-6503b94b363e",
+          "target": "CONTACT_376db2ba-6831-4da7-afa8-84b97b549bd1",
           "sourceHandle": "output",
           "targetHandle": "input"
         },
         {
-          "id": "e_CONTACT_748e0e25-9b93-4bd3-9382-b448f902dabf_CONTACT_a7318d1e-96c6-4210-8e05-636b482e3f8f__output_input",
-          "source": "CONTACT_748e0e25-9b93-4bd3-9382-b448f902dabf",
-          "target": "CONTACT_a7318d1e-96c6-4210-8e05-636b482e3f8f",
+          "id": "e_CONTACT_376db2ba-6831-4da7-afa8-84b97b549bd1_CONTACT_69ddc5c0-7b37-4ac3-9ab2-4a61277e5149__output_input",
+          "source": "CONTACT_376db2ba-6831-4da7-afa8-84b97b549bd1",
+          "target": "CONTACT_69ddc5c0-7b37-4ac3-9ab2-4a61277e5149",
           "sourceHandle": "output",
           "targetHandle": "input"
         },
         {
-          "id": "e_CONTACT_a7318d1e-96c6-4210-8e05-636b482e3f8f_CONTACT_8bb8b358-4001-4219-bdfa-7536314910b8__output_input",
-          "source": "CONTACT_a7318d1e-96c6-4210-8e05-636b482e3f8f",
-          "target": "CONTACT_8bb8b358-4001-4219-bdfa-7536314910b8",
+          "id": "e_CONTACT_69ddc5c0-7b37-4ac3-9ab2-4a61277e5149_CONTACT_9c608048-1134-432f-bfab-acd1d5f4f0fc__output_input",
+          "source": "CONTACT_69ddc5c0-7b37-4ac3-9ab2-4a61277e5149",
+          "target": "CONTACT_9c608048-1134-432f-bfab-acd1d5f4f0fc",
           "sourceHandle": "output",
           "targetHandle": "input"
         },
         {
-          "id": "e_CONTACT_8bb8b358-4001-4219-bdfa-7536314910b8_CONTACT_f4ccb842-876b-45ff-9fdb-4f91ff56789f__output_input",
-          "source": "CONTACT_8bb8b358-4001-4219-bdfa-7536314910b8",
-          "target": "CONTACT_f4ccb842-876b-45ff-9fdb-4f91ff56789f",
+          "id": "e_CONTACT_9c608048-1134-432f-bfab-acd1d5f4f0fc_CONTACT_f7f5c115-a2a7-4f53-85d3-8976f0aaa184__output_input",
+          "source": "CONTACT_9c608048-1134-432f-bfab-acd1d5f4f0fc",
+          "target": "CONTACT_f7f5c115-a2a7-4f53-85d3-8976f0aaa184",
           "sourceHandle": "output",
           "targetHandle": "input"
         },
         {
-          "id": "e_PARALLEL_1aada28e-e495-4224-9553-43ce02f7ef41_COIL_0bbffc4c-f30a-41a0-862e-c606454ba226__output-right_input",
-          "source": "PARALLEL_1aada28e-e495-4224-9553-43ce02f7ef41",
-          "target": "COIL_0bbffc4c-f30a-41a0-862e-c606454ba226",
-          "sourceHandle": "output-right",
-          "targetHandle": "input"
-        },
-        {
-          "id": "e_CONTACT_d832471c-955b-4d2e-a37d-b5dd0193fac1_PARALLEL_1aada28e-e495-4224-9553-43ce02f7ef41__output_input-down",
-          "source": "CONTACT_d832471c-955b-4d2e-a37d-b5dd0193fac1",
-          "target": "PARALLEL_1aada28e-e495-4224-9553-43ce02f7ef41",
+          "id": "e_CONTACT_f7f5c115-a2a7-4f53-85d3-8976f0aaa184_PARALLEL_CLOSE_3fd6bd31-84ca-40b2-8441-eec039c81171__output_input-down",
+          "source": "CONTACT_f7f5c115-a2a7-4f53-85d3-8976f0aaa184",
+          "target": "PARALLEL_CLOSE_3fd6bd31-84ca-40b2-8441-eec039c81171",
           "sourceHandle": "output",
           "targetHandle": "input-down"
         },
         {
-          "id": "e_CONTACT_f4ccb842-876b-45ff-9fdb-4f91ff56789f_CONTACT_a95a3607-840b-49e3-ae48-30767f2bd7b7__output_input",
-          "source": "CONTACT_f4ccb842-876b-45ff-9fdb-4f91ff56789f",
-          "target": "CONTACT_a95a3607-840b-49e3-ae48-30767f2bd7b7",
-          "sourceHandle": "output",
+          "id": "e_PARALLEL_CLOSE_3fd6bd31-84ca-40b2-8441-eec039c81171_COIL_7f818eb8-c023-4d86-a0cc-158700ba5c22__output-right_input",
+          "source": "PARALLEL_CLOSE_3fd6bd31-84ca-40b2-8441-eec039c81171",
+          "target": "COIL_7f818eb8-c023-4d86-a0cc-158700ba5c22",
+          "sourceHandle": "output-right",
           "targetHandle": "input"
         },
         {
-          "id": "e_CONTACT_a95a3607-840b-49e3-ae48-30767f2bd7b7_PARALLEL_1aada28e-e495-4224-9553-43ce02f7ef41__output_input",
-          "source": "CONTACT_a95a3607-840b-49e3-ae48-30767f2bd7b7",
-          "target": "PARALLEL_1aada28e-e495-4224-9553-43ce02f7ef41",
+          "id": "e_COIL_7f818eb8-c023-4d86-a0cc-158700ba5c22_right-rail-rung_main_79979a53-6c08-4c2f-be3a-5f47da379c10__output_right-rail",
+          "source": "COIL_7f818eb8-c023-4d86-a0cc-158700ba5c22",
+          "target": "right-rail-rung_main_79979a53-6c08-4c2f-be3a-5f47da379c10",
           "sourceHandle": "output",
-          "targetHandle": "input"
-        },
-        {
-          "id": "e_CONTACT_4382d97e-3a05-4062-92c2-37147cce3cf1_CONTACT_f0e747c7-5991-46b0-b144-eb13d038b5d8__output_input",
-          "source": "CONTACT_4382d97e-3a05-4062-92c2-37147cce3cf1",
-          "target": "CONTACT_f0e747c7-5991-46b0-b144-eb13d038b5d8",
-          "sourceHandle": "output",
-          "targetHandle": "input"
-        },
-        {
-          "id": "e_CONTACT_f0e747c7-5991-46b0-b144-eb13d038b5d8_CONTACT_d832471c-955b-4d2e-a37d-b5dd0193fac1__output_input",
-          "source": "CONTACT_f0e747c7-5991-46b0-b144-eb13d038b5d8",
-          "target": "CONTACT_d832471c-955b-4d2e-a37d-b5dd0193fac1",
-          "sourceHandle": "output",
-          "targetHandle": "input"
+          "targetHandle": "right-rail"
         }
-      ],
-      "handleBranches": []
+      ]
     },
     {
       "id": "rung_main_a31dcc2c-3334-48eb-9df2-e14daf95fe98",
@@ -60310,1279 +60524,21 @@ PROGRAM main
       "handleBranches": []
     },
     {
-      "id": "rung_main_85973efe-2306-4676-849b-6f17799be61d",
-      "comment": "Door 1/2: Door_TP gives one 0.5 s pulse at the start of INDEX (P = rising edge of Step_Index) if a bottle waits at S2 and the entry pocket is empty (NOT Entry_Load). The pulse length is fixed even if S2 stays TRUE, so exactly one bottle enters per index. A bottle arriving mid-INDEX waits for the next one.",
+      "id": "rung_main_8827839c-b173-4ef7-9155-e2ffec7e0abf",
+      "comment": "Door 1/2: Door_TP gives one 0.5 s pulse = one bottle. Auto: at the start of INDEX (P = rising edge of Step_Index) if a bottle waits at S2. Manual: at the press of Man_Door (P = rising edge, so holding it longer lets no more bottles through; NOT Jog_Block = jog watchdog). INTERLOCK for both: only if the entry pocket is empty (NOT Entry_Load). The pulse length is fixed even if IN drops: rung 51 sets Entry_Load in the first scan of the pulse. A bottle arriving mid-INDEX waits for the next one.",
       "defaultBounds": [
         300,
         100
       ],
       "reactFlowViewport": [
-        928,
-        134
-      ],
-      "nodes": [
-        {
-          "id": "left-rail-rung_main_85973efe-2306-4676-849b-6f17799be61d",
-          "type": "powerRail",
-          "position": {
-            "x": 0,
-            "y": 30
-          },
-          "data": {
-            "handles": [
-              {
-                "glbPosition": {
-                  "x": 3,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 3,
-                  "y": 20
-                },
-                "id": "left-rail",
-                "position": "right",
-                "type": "source",
-                "isConnectable": false,
-                "style": {
-                  "top": 20,
-                  "right": -3
-                }
-              }
-            ],
-            "inputHandles": [],
-            "outputHandles": [
-              {
-                "glbPosition": {
-                  "x": 3,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 3,
-                  "y": 20
-                },
-                "id": "left-rail",
-                "position": "right",
-                "type": "source",
-                "isConnectable": false,
-                "style": {
-                  "top": 20,
-                  "right": -3
-                }
-              }
-            ],
-            "outputConnector": {
-              "glbPosition": {
-                "x": 3,
-                "y": 50
-              },
-              "relPosition": {
-                "x": 3,
-                "y": 20
-              },
-              "id": "left-rail",
-              "position": "right",
-              "type": "source",
-              "isConnectable": false,
-              "style": {
-                "top": 20,
-                "right": -3
-              }
-            },
-            "numericId": "570345",
-            "variant": "left",
-            "variable": {
-              "name": ""
-            },
-            "executionOrder": 0,
-            "draggable": false,
-            "selectable": false,
-            "deletable": false
-          },
-          "width": 3,
-          "height": 40,
-          "measured": {
-            "width": 3,
-            "height": 40
-          },
-          "draggable": false,
-          "selectable": false,
-          "selected": false,
-          "dragging": false
-        },
-        {
-          "id": "CONTACT_8dbc8e9a-c7cb-4d4f-856b-8f774e5fd5c6",
-          "type": "contact",
-          "position": {
-            "x": 68,
-            "y": 38
-          },
-          "data": {
-            "handles": [
-              {
-                "glbPosition": {
-                  "x": 68,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 12
-                },
-                "id": "input",
-                "position": "left",
-                "isConnectable": false,
-                "type": "target",
-                "style": {
-                  "left": -3
-                }
-              },
-              {
-                "glbPosition": {
-                  "x": 92,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 24,
-                  "y": 12
-                },
-                "id": "output",
-                "position": "right",
-                "isConnectable": false,
-                "type": "source",
-                "style": {
-                  "right": -3
-                }
-              }
-            ],
-            "variant": "default",
-            "inputHandles": [
-              {
-                "glbPosition": {
-                  "x": 68,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 12
-                },
-                "id": "input",
-                "position": "left",
-                "isConnectable": false,
-                "type": "target",
-                "style": {
-                  "left": -3
-                }
-              }
-            ],
-            "outputHandles": [
-              {
-                "glbPosition": {
-                  "x": 92,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 24,
-                  "y": 12
-                },
-                "id": "output",
-                "position": "right",
-                "isConnectable": false,
-                "type": "source",
-                "style": {
-                  "right": -3
-                }
-              }
-            ],
-            "inputConnector": {
-              "glbPosition": {
-                "x": 68,
-                "y": 50
-              },
-              "relPosition": {
-                "x": 0,
-                "y": 12
-              },
-              "id": "input",
-              "position": "left",
-              "isConnectable": false,
-              "type": "target",
-              "style": {
-                "left": -3
-              }
-            },
-            "outputConnector": {
-              "glbPosition": {
-                "x": 92,
-                "y": 50
-              },
-              "relPosition": {
-                "x": 24,
-                "y": 12
-              },
-              "id": "output",
-              "position": "right",
-              "isConnectable": false,
-              "type": "source",
-              "style": {
-                "right": -3
-              }
-            },
-            "numericId": "3577211",
-            "variable": {
-              "name": "Mode_Auto"
-            },
-            "executionOrder": 0,
-            "draggable": true,
-            "selectable": true,
-            "deletable": true
-          },
-          "width": 24,
-          "height": 24,
-          "measured": {
-            "width": 24,
-            "height": 24
-          },
-          "draggable": true,
-          "selectable": true,
-          "selected": false,
-          "dragging": false
-        },
-        {
-          "id": "CONTACT_75eeb190-3046-43e9-b576-ea04c77c2760",
-          "type": "contact",
-          "position": {
-            "x": 182,
-            "y": 38
-          },
-          "data": {
-            "handles": [
-              {
-                "glbPosition": {
-                  "x": 182,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 12
-                },
-                "id": "input",
-                "position": "left",
-                "isConnectable": false,
-                "type": "target",
-                "style": {
-                  "left": -3
-                }
-              },
-              {
-                "glbPosition": {
-                  "x": 206,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 24,
-                  "y": 12
-                },
-                "id": "output",
-                "position": "right",
-                "isConnectable": false,
-                "type": "source",
-                "style": {
-                  "right": -3
-                }
-              }
-            ],
-            "variant": "risingEdge",
-            "inputHandles": [
-              {
-                "glbPosition": {
-                  "x": 182,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 12
-                },
-                "id": "input",
-                "position": "left",
-                "isConnectable": false,
-                "type": "target",
-                "style": {
-                  "left": -3
-                }
-              }
-            ],
-            "outputHandles": [
-              {
-                "glbPosition": {
-                  "x": 206,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 24,
-                  "y": 12
-                },
-                "id": "output",
-                "position": "right",
-                "isConnectable": false,
-                "type": "source",
-                "style": {
-                  "right": -3
-                }
-              }
-            ],
-            "inputConnector": {
-              "glbPosition": {
-                "x": 182,
-                "y": 50
-              },
-              "relPosition": {
-                "x": 0,
-                "y": 12
-              },
-              "id": "input",
-              "position": "left",
-              "isConnectable": false,
-              "type": "target",
-              "style": {
-                "left": -3
-              }
-            },
-            "outputConnector": {
-              "glbPosition": {
-                "x": 206,
-                "y": 50
-              },
-              "relPosition": {
-                "x": 24,
-                "y": 12
-              },
-              "id": "output",
-              "position": "right",
-              "isConnectable": false,
-              "type": "source",
-              "style": {
-                "right": -3
-              }
-            },
-            "numericId": "6452728",
-            "variable": {
-              "name": "Step_Index"
-            },
-            "executionOrder": 0,
-            "draggable": true,
-            "selectable": true,
-            "deletable": true
-          },
-          "width": 24,
-          "height": 24,
-          "measured": {
-            "width": 24,
-            "height": 24
-          },
-          "draggable": true,
-          "selectable": true,
-          "selected": false,
-          "dragging": false
-        },
-        {
-          "id": "CONTACT_5b8e8dfd-7768-4a5a-98b7-b75bc9176cd0",
-          "type": "contact",
-          "position": {
-            "x": 296,
-            "y": 38
-          },
-          "data": {
-            "handles": [
-              {
-                "glbPosition": {
-                  "x": 296,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 12
-                },
-                "id": "input",
-                "position": "left",
-                "isConnectable": false,
-                "type": "target",
-                "style": {
-                  "left": -3
-                }
-              },
-              {
-                "glbPosition": {
-                  "x": 320,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 24,
-                  "y": 12
-                },
-                "id": "output",
-                "position": "right",
-                "isConnectable": false,
-                "type": "source",
-                "style": {
-                  "right": -3
-                }
-              }
-            ],
-            "variant": "default",
-            "inputHandles": [
-              {
-                "glbPosition": {
-                  "x": 296,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 12
-                },
-                "id": "input",
-                "position": "left",
-                "isConnectable": false,
-                "type": "target",
-                "style": {
-                  "left": -3
-                }
-              }
-            ],
-            "outputHandles": [
-              {
-                "glbPosition": {
-                  "x": 320,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 24,
-                  "y": 12
-                },
-                "id": "output",
-                "position": "right",
-                "isConnectable": false,
-                "type": "source",
-                "style": {
-                  "right": -3
-                }
-              }
-            ],
-            "inputConnector": {
-              "glbPosition": {
-                "x": 296,
-                "y": 50
-              },
-              "relPosition": {
-                "x": 0,
-                "y": 12
-              },
-              "id": "input",
-              "position": "left",
-              "isConnectable": false,
-              "type": "target",
-              "style": {
-                "left": -3
-              }
-            },
-            "outputConnector": {
-              "glbPosition": {
-                "x": 320,
-                "y": 50
-              },
-              "relPosition": {
-                "x": 24,
-                "y": 12
-              },
-              "id": "output",
-              "position": "right",
-              "isConnectable": false,
-              "type": "source",
-              "style": {
-                "right": -3
-              }
-            },
-            "numericId": "3643619",
-            "variable": {
-              "name": "S2"
-            },
-            "executionOrder": 0,
-            "draggable": true,
-            "selectable": true,
-            "deletable": true
-          },
-          "width": 24,
-          "height": 24,
-          "measured": {
-            "width": 24,
-            "height": 24
-          },
-          "draggable": true,
-          "selectable": true,
-          "selected": false,
-          "dragging": false
-        },
-        {
-          "id": "CONTACT_46a9fe79-5847-4389-96f1-aa3a36b2c3bd",
-          "type": "contact",
-          "position": {
-            "x": 410,
-            "y": 38
-          },
-          "data": {
-            "handles": [
-              {
-                "glbPosition": {
-                  "x": 410,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 12
-                },
-                "id": "input",
-                "position": "left",
-                "isConnectable": false,
-                "type": "target",
-                "style": {
-                  "left": -3
-                }
-              },
-              {
-                "glbPosition": {
-                  "x": 434,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 24,
-                  "y": 12
-                },
-                "id": "output",
-                "position": "right",
-                "isConnectable": false,
-                "type": "source",
-                "style": {
-                  "right": -3
-                }
-              }
-            ],
-            "variant": "negated",
-            "inputHandles": [
-              {
-                "glbPosition": {
-                  "x": 410,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 12
-                },
-                "id": "input",
-                "position": "left",
-                "isConnectable": false,
-                "type": "target",
-                "style": {
-                  "left": -3
-                }
-              }
-            ],
-            "outputHandles": [
-              {
-                "glbPosition": {
-                  "x": 434,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 24,
-                  "y": 12
-                },
-                "id": "output",
-                "position": "right",
-                "isConnectable": false,
-                "type": "source",
-                "style": {
-                  "right": -3
-                }
-              }
-            ],
-            "inputConnector": {
-              "glbPosition": {
-                "x": 410,
-                "y": 50
-              },
-              "relPosition": {
-                "x": 0,
-                "y": 12
-              },
-              "id": "input",
-              "position": "left",
-              "isConnectable": false,
-              "type": "target",
-              "style": {
-                "left": -3
-              }
-            },
-            "outputConnector": {
-              "glbPosition": {
-                "x": 434,
-                "y": 50
-              },
-              "relPosition": {
-                "x": 24,
-                "y": 12
-              },
-              "id": "output",
-              "position": "right",
-              "isConnectable": false,
-              "type": "source",
-              "style": {
-                "right": -3
-              }
-            },
-            "numericId": "7944436",
-            "variable": {
-              "id": "ca3bd64b-3c34-4354-82c3-6038caa848da",
-              "name": "Entry_Load",
-              "type": {
-                "definition": "base-type",
-                "value": "BOOL"
-              },
-              "class": "local",
-              "location": "",
-              "documentation": "",
-              "debug": false
-            },
-            "executionOrder": 0,
-            "draggable": true,
-            "selectable": true,
-            "deletable": true
-          },
-          "width": 24,
-          "height": 24,
-          "measured": {
-            "width": 24,
-            "height": 24
-          },
-          "draggable": true,
-          "selectable": true,
-          "selected": false,
-          "dragging": false
-        },
-        {
-          "id": "BLOCK_73c06f82-1bef-4996-9457-ea6cdf8f3de5",
-          "type": "block",
-          "position": {
-            "x": 599,
-            "y": 14
-          },
-          "data": {
-            "handles": [
-              {
-                "glbPosition": {
-                  "x": 599,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 36
-                },
-                "id": "IN",
-                "position": "left",
-                "type": "target",
-                "isConnectable": false,
-                "style": {
-                  "top": 36,
-                  "left": 0
-                }
-              },
-              {
-                "glbPosition": {
-                  "x": 599,
-                  "y": 90
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 76
-                },
-                "id": "PT",
-                "position": "left",
-                "type": "target",
-                "isConnectable": false,
-                "style": {
-                  "top": 76,
-                  "left": 0
-                }
-              },
-              {
-                "glbPosition": {
-                  "x": 665,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 66,
-                  "y": 36
-                },
-                "id": "Q",
-                "position": "right",
-                "type": "source",
-                "isConnectable": false,
-                "style": {
-                  "top": 36,
-                  "right": 0
-                }
-              },
-              {
-                "glbPosition": {
-                  "x": 665,
-                  "y": 90
-                },
-                "relPosition": {
-                  "x": 66,
-                  "y": 76
-                },
-                "id": "ET",
-                "position": "right",
-                "type": "source",
-                "isConnectable": false,
-                "style": {
-                  "top": 76,
-                  "right": 0
-                }
-              }
-            ],
-            "inputHandles": [
-              {
-                "glbPosition": {
-                  "x": 599,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 36
-                },
-                "id": "IN",
-                "position": "left",
-                "type": "target",
-                "isConnectable": false,
-                "style": {
-                  "top": 36,
-                  "left": 0
-                }
-              },
-              {
-                "glbPosition": {
-                  "x": 599,
-                  "y": 90
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 76
-                },
-                "id": "PT",
-                "position": "left",
-                "type": "target",
-                "isConnectable": false,
-                "style": {
-                  "top": 76,
-                  "left": 0
-                }
-              }
-            ],
-            "outputHandles": [
-              {
-                "glbPosition": {
-                  "x": 665,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 66,
-                  "y": 36
-                },
-                "id": "Q",
-                "position": "right",
-                "type": "source",
-                "isConnectable": false,
-                "style": {
-                  "top": 36,
-                  "right": 0
-                }
-              },
-              {
-                "glbPosition": {
-                  "x": 665,
-                  "y": 90
-                },
-                "relPosition": {
-                  "x": 66,
-                  "y": 76
-                },
-                "id": "ET",
-                "position": "right",
-                "type": "source",
-                "isConnectable": false,
-                "style": {
-                  "top": 76,
-                  "right": 0
-                }
-              }
-            ],
-            "inputConnector": {
-              "glbPosition": {
-                "x": 599,
-                "y": 50
-              },
-              "relPosition": {
-                "x": 0,
-                "y": 36
-              },
-              "id": "IN",
-              "position": "left",
-              "type": "target",
-              "isConnectable": false,
-              "style": {
-                "top": 36,
-                "left": 0
-              }
-            },
-            "outputConnector": {
-              "glbPosition": {
-                "x": 665,
-                "y": 50
-              },
-              "relPosition": {
-                "x": 66,
-                "y": 36
-              },
-              "id": "Q",
-              "position": "right",
-              "type": "source",
-              "isConnectable": false,
-              "style": {
-                "top": 36,
-                "right": 0
-              }
-            },
-            "numericId": "9062392",
-            "variant": {
-              "name": "TP",
-              "type": "function-block",
-              "variables": [
-                {
-                  "name": "IN",
-                  "class": "input",
-                  "type": {
-                    "definition": "base-type",
-                    "value": "BOOL"
-                  }
-                },
-                {
-                  "name": "PT",
-                  "class": "input",
-                  "type": {
-                    "definition": "base-type",
-                    "value": "TIME"
-                  }
-                },
-                {
-                  "name": "Q",
-                  "class": "output",
-                  "type": {
-                    "definition": "base-type",
-                    "value": "BOOL"
-                  }
-                },
-                {
-                  "name": "ET",
-                  "class": "output",
-                  "type": {
-                    "definition": "base-type",
-                    "value": "TIME"
-                  }
-                }
-              ],
-              "documentation": "The pulse timer can be used to generate output pulses of a given time duration.",
-              "extensible": false
-            },
-            "variable": {
-              "name": "Door_TP",
-              "class": "local",
-              "type": {
-                "definition": "derived",
-                "value": "TP"
-              },
-              "location": "",
-              "initialValue": "",
-              "documentation": "",
-              "debug": false
-            },
-            "executionOrder": 0,
-            "executionControl": false,
-            "lockExecutionControl": false,
-            "connectedVariables": [
-              {
-                "handleId": "PT",
-                "type": "input",
-                "variable": {
-                  "name": "T#500ms"
-                }
-              }
-            ],
-            "draggable": true,
-            "selectable": true,
-            "deletable": true
-          },
-          "width": 66,
-          "height": 100,
-          "measured": {
-            "width": 66,
-            "height": 100
-          },
-          "draggable": true,
-          "selectable": true,
-          "selected": false,
-          "dragging": false
-        },
-        {
-          "id": "right-rail-rung_main_85973efe-2306-4676-849b-6f17799be61d",
-          "type": "powerRail",
-          "position": {
-            "x": 925,
-            "y": 30
-          },
-          "data": {
-            "handles": [
-              {
-                "glbPosition": {
-                  "x": 297,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 3,
-                  "y": 20
-                },
-                "id": "right-rail",
-                "position": "left",
-                "type": "target",
-                "isConnectable": false,
-                "style": {
-                  "top": 20,
-                  "left": -3
-                },
-                "x": 925
-              }
-            ],
-            "inputHandles": [
-              {
-                "glbPosition": {
-                  "x": 297,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 3,
-                  "y": 20
-                },
-                "id": "right-rail",
-                "position": "left",
-                "type": "target",
-                "isConnectable": false,
-                "style": {
-                  "top": 20,
-                  "left": -3
-                }
-              }
-            ],
-            "outputHandles": [],
-            "inputConnector": {
-              "glbPosition": {
-                "x": 297,
-                "y": 50
-              },
-              "relPosition": {
-                "x": 3,
-                "y": 20
-              },
-              "id": "right-rail",
-              "position": "left",
-              "type": "target",
-              "isConnectable": false,
-              "style": {
-                "top": 20,
-                "left": -3
-              }
-            },
-            "numericId": "8157660",
-            "variant": "right",
-            "variable": {
-              "name": ""
-            },
-            "executionOrder": 0,
-            "draggable": false,
-            "selectable": false,
-            "deletable": false
-          },
-          "width": 3,
-          "height": 40,
-          "measured": {
-            "width": 3,
-            "height": 40
-          },
-          "draggable": false,
-          "selectable": false,
-          "selected": false,
-          "dragging": false
-        },
-        {
-          "id": "VARIABLE_46d3236f-8318-4c1a-bc4b-cf8f533e83b7",
-          "type": "variable",
-          "position": {
-            "x": 489,
-            "y": 74
-          },
-          "width": 80,
-          "height": 32,
-          "measured": {
-            "width": 80,
-            "height": 32
-          },
-          "data": {
-            "handles": [
-              {
-                "glbPosition": {
-                  "x": 649,
-                  "y": 90
-                },
-                "relPosition": {
-                  "x": 80,
-                  "y": 16
-                },
-                "id": "output",
-                "position": "right",
-                "isConnectable": false,
-                "type": "source"
-              }
-            ],
-            "inputHandles": [],
-            "outputHandles": [
-              {
-                "glbPosition": {
-                  "x": 649,
-                  "y": 90
-                },
-                "relPosition": {
-                  "x": 80,
-                  "y": 16
-                },
-                "id": "output",
-                "position": "right",
-                "isConnectable": false,
-                "type": "source"
-              }
-            ],
-            "outputConnector": {
-              "glbPosition": {
-                "x": 649,
-                "y": 90
-              },
-              "relPosition": {
-                "x": 80,
-                "y": 16
-              },
-              "id": "output",
-              "position": "right",
-              "isConnectable": false,
-              "type": "source"
-            },
-            "numericId": "6278761",
-            "variable": {
-              "name": "T#500ms"
-            },
-            "executionOrder": 0,
-            "variant": "input",
-            "block": {
-              "id": "BLOCK_73c06f82-1bef-4996-9457-ea6cdf8f3de5",
-              "handleId": "PT",
-              "variableType": {
-                "name": "PT",
-                "class": "input",
-                "type": {
-                  "definition": "base-type",
-                  "value": "TIME"
-                }
-              }
-            },
-            "draggable": false,
-            "selectable": true,
-            "deletable": false
-          },
-          "deletable": false,
-          "selectable": true,
-          "draggable": false,
-          "selected": false,
-          "dragging": false
-        },
-        {
-          "id": "VARIABLE_eab15fea-3195-4cae-b4f9-9e55b667b784",
-          "type": "variable",
-          "position": {
-            "x": 695,
-            "y": 74
-          },
-          "width": 80,
-          "height": 32,
-          "measured": {
-            "width": 80,
-            "height": 32
-          },
-          "data": {
-            "handles": [
-              {
-                "glbPosition": {
-                  "x": 695,
-                  "y": 90
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 16
-                },
-                "id": "input",
-                "position": "left",
-                "isConnectable": false,
-                "type": "target"
-              }
-            ],
-            "inputHandles": [
-              {
-                "glbPosition": {
-                  "x": 695,
-                  "y": 90
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 16
-                },
-                "id": "input",
-                "position": "left",
-                "isConnectable": false,
-                "type": "target"
-              }
-            ],
-            "outputHandles": [],
-            "inputConnector": {
-              "glbPosition": {
-                "x": 695,
-                "y": 90
-              },
-              "relPosition": {
-                "x": 0,
-                "y": 16
-              },
-              "id": "input",
-              "position": "left",
-              "isConnectable": false,
-              "type": "target"
-            },
-            "numericId": "1054853",
-            "variable": {
-              "name": ""
-            },
-            "executionOrder": 0,
-            "variant": "output",
-            "block": {
-              "id": "BLOCK_73c06f82-1bef-4996-9457-ea6cdf8f3de5",
-              "handleId": "ET",
-              "variableType": {
-                "name": "ET",
-                "class": "output",
-                "type": {
-                  "definition": "base-type",
-                  "value": "TIME"
-                }
-              }
-            },
-            "draggable": false,
-            "selectable": true,
-            "deletable": false
-          },
-          "deletable": false,
-          "selectable": true,
-          "draggable": false,
-          "selected": false,
-          "dragging": false
-        }
-      ],
-      "edges": [
-        {
-          "id": "e_left-rail-rung_main_85973efe-2306-4676-849b-6f17799be61d_CONTACT_8dbc8e9a-c7cb-4d4f-856b-8f774e5fd5c6__left-rail_input",
-          "source": "left-rail-rung_main_85973efe-2306-4676-849b-6f17799be61d",
-          "target": "CONTACT_8dbc8e9a-c7cb-4d4f-856b-8f774e5fd5c6",
-          "sourceHandle": "left-rail",
-          "targetHandle": "input"
-        },
-        {
-          "id": "e_CONTACT_8dbc8e9a-c7cb-4d4f-856b-8f774e5fd5c6_CONTACT_75eeb190-3046-43e9-b576-ea04c77c2760__output_input",
-          "source": "CONTACT_8dbc8e9a-c7cb-4d4f-856b-8f774e5fd5c6",
-          "target": "CONTACT_75eeb190-3046-43e9-b576-ea04c77c2760",
-          "sourceHandle": "output",
-          "targetHandle": "input"
-        },
-        {
-          "id": "e_CONTACT_75eeb190-3046-43e9-b576-ea04c77c2760_CONTACT_5b8e8dfd-7768-4a5a-98b7-b75bc9176cd0__output_input",
-          "source": "CONTACT_75eeb190-3046-43e9-b576-ea04c77c2760",
-          "target": "CONTACT_5b8e8dfd-7768-4a5a-98b7-b75bc9176cd0",
-          "sourceHandle": "output",
-          "targetHandle": "input"
-        },
-        {
-          "id": "e_BLOCK_73c06f82-1bef-4996-9457-ea6cdf8f3de5_right-rail-rung_main_85973efe-2306-4676-849b-6f17799be61d__Q_right-rail",
-          "source": "BLOCK_73c06f82-1bef-4996-9457-ea6cdf8f3de5",
-          "target": "right-rail-rung_main_85973efe-2306-4676-849b-6f17799be61d",
-          "sourceHandle": "Q",
-          "targetHandle": "right-rail"
-        },
-        {
-          "id": "e_CONTACT_5b8e8dfd-7768-4a5a-98b7-b75bc9176cd0_CONTACT_46a9fe79-5847-4389-96f1-aa3a36b2c3bd__output_input",
-          "source": "CONTACT_5b8e8dfd-7768-4a5a-98b7-b75bc9176cd0",
-          "target": "CONTACT_46a9fe79-5847-4389-96f1-aa3a36b2c3bd",
-          "sourceHandle": "output",
-          "targetHandle": "input"
-        },
-        {
-          "id": "e_CONTACT_46a9fe79-5847-4389-96f1-aa3a36b2c3bd_BLOCK_73c06f82-1bef-4996-9457-ea6cdf8f3de5__output_IN",
-          "source": "CONTACT_46a9fe79-5847-4389-96f1-aa3a36b2c3bd",
-          "target": "BLOCK_73c06f82-1bef-4996-9457-ea6cdf8f3de5",
-          "sourceHandle": "output",
-          "targetHandle": "IN"
-        },
-        {
-          "id": "e_VARIABLE_46d3236f-8318-4c1a-bc4b-cf8f533e83b7_BLOCK_73c06f82-1bef-4996-9457-ea6cdf8f3de5__output_PT",
-          "source": "VARIABLE_46d3236f-8318-4c1a-bc4b-cf8f533e83b7",
-          "target": "BLOCK_73c06f82-1bef-4996-9457-ea6cdf8f3de5",
-          "sourceHandle": "output",
-          "targetHandle": "PT"
-        },
-        {
-          "id": "e_BLOCK_73c06f82-1bef-4996-9457-ea6cdf8f3de5_VARIABLE_eab15fea-3195-4cae-b4f9-9e55b667b784__ET_input",
-          "source": "BLOCK_73c06f82-1bef-4996-9457-ea6cdf8f3de5",
-          "target": "VARIABLE_eab15fea-3195-4cae-b4f9-9e55b667b784",
-          "sourceHandle": "ET",
-          "targetHandle": "input"
-        }
-      ],
-      "selectedNodes": [],
-      "handleBranches": []
-    },
-    {
-      "id": "rung_main_2897cec0-1504-43ae-8842-c3e5f168c058",
-      "comment": "Door 2/2: door request = Door_TP pulse (Auto) OR Man_Door held (Manual, hold-to-run). Manual branch also needs NOT Jog_Block (jog watchdog).",
-      "defaultBounds": [
-        300,
-        100
-      ],
-      "reactFlowViewport": [
-        559,
+        936,
         174
       ],
+      "selectedNodes": [],
+      "handleBranches": [],
       "nodes": [
         {
-          "id": "left-rail-rung_main_2897cec0-1504-43ae-8842-c3e5f168c058",
+          "id": "left-rail-rung_main_8827839c-b173-4ef7-9155-e2ffec7e0abf",
           "type": "powerRail",
           "position": {
             "x": 0,
@@ -61648,7 +60604,7 @@ PROGRAM main
                 "right": -3
               }
             },
-            "numericId": "6704616",
+            "numericId": "6246034",
             "variant": "left",
             "variable": {
               "name": ""
@@ -61670,7 +60626,7 @@ PROGRAM main
           "dragging": false
         },
         {
-          "id": "PARALLEL_OPEN_ebfaa0eb-31c3-496a-afcd-a048ab50998a",
+          "id": "PARALLEL_OPEN_6db79655-b902-4c5f-b945-49921f54704a",
           "type": "parallel",
           "position": {
             "x": 23,
@@ -61698,8 +60654,8 @@ PROGRAM main
               },
               {
                 "glbPosition": {
-                  "x": 27,
-                  "y": 50
+                  "x": 25,
+                  "y": 49
                 },
                 "relPosition": {
                   "x": 2,
@@ -61733,8 +60689,8 @@ PROGRAM main
               },
               {
                 "glbPosition": {
-                  "x": 27,
-                  "y": 50
+                  "x": 25,
+                  "y": 51
                 },
                 "relPosition": {
                   "x": 2,
@@ -61770,8 +60726,8 @@ PROGRAM main
               },
               {
                 "glbPosition": {
-                  "x": 27,
-                  "y": 50
+                  "x": 25,
+                  "y": 49
                 },
                 "relPosition": {
                   "x": 2,
@@ -61807,8 +60763,8 @@ PROGRAM main
               },
               {
                 "glbPosition": {
-                  "x": 27,
-                  "y": 50
+                  "x": 25,
+                  "y": 51
                 },
                 "relPosition": {
                   "x": 2,
@@ -61859,7 +60815,7 @@ PROGRAM main
                 "right": 3
               }
             },
-            "numericId": "8282793",
+            "numericId": "3627947",
             "parallelInputConnector": {
               "glbPosition": {
                 "x": 27,
@@ -61894,7 +60850,7 @@ PROGRAM main
                 "bottom": 1
               }
             },
-            "parallelCloseReference": "PARALLEL_CLOSE_2c6b12ec-0793-43a9-bae7-bd5418836902",
+            "parallelCloseReference": "PARALLEL_CLOSE_24d526a2-3a9c-4eca-954e-00a23ac84c47",
             "type": "open",
             "variable": {
               "name": ""
@@ -61916,591 +60872,7 @@ PROGRAM main
           "dragging": false
         },
         {
-          "id": "CONTACT_1b6c837e-77a8-4bdf-8e80-f1fa1fa6b487",
-          "type": "contact",
-          "position": {
-            "x": 72,
-            "y": 38
-          },
-          "data": {
-            "handles": [
-              {
-                "glbPosition": {
-                  "x": 72,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 12
-                },
-                "id": "input",
-                "position": "left",
-                "isConnectable": false,
-                "type": "target",
-                "style": {
-                  "left": -3
-                }
-              },
-              {
-                "glbPosition": {
-                  "x": 96,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 24,
-                  "y": 12
-                },
-                "id": "output",
-                "position": "right",
-                "isConnectable": false,
-                "type": "source",
-                "style": {
-                  "right": -3
-                }
-              }
-            ],
-            "variant": "default",
-            "inputHandles": [
-              {
-                "glbPosition": {
-                  "x": 72,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 12
-                },
-                "id": "input",
-                "position": "left",
-                "isConnectable": false,
-                "type": "target",
-                "style": {
-                  "left": -3
-                }
-              }
-            ],
-            "outputHandles": [
-              {
-                "glbPosition": {
-                  "x": 96,
-                  "y": 50
-                },
-                "relPosition": {
-                  "x": 24,
-                  "y": 12
-                },
-                "id": "output",
-                "position": "right",
-                "isConnectable": false,
-                "type": "source",
-                "style": {
-                  "right": -3
-                }
-              }
-            ],
-            "inputConnector": {
-              "glbPosition": {
-                "x": 72,
-                "y": 50
-              },
-              "relPosition": {
-                "x": 0,
-                "y": 12
-              },
-              "id": "input",
-              "position": "left",
-              "isConnectable": false,
-              "type": "target",
-              "style": {
-                "left": -3
-              }
-            },
-            "outputConnector": {
-              "glbPosition": {
-                "x": 96,
-                "y": 50
-              },
-              "relPosition": {
-                "x": 24,
-                "y": 12
-              },
-              "id": "output",
-              "position": "right",
-              "isConnectable": false,
-              "type": "source",
-              "style": {
-                "right": -3
-              }
-            },
-            "numericId": "2909345",
-            "variable": {
-              "id": "",
-              "name": "Door_TP.Q",
-              "type": {
-                "definition": "base-type",
-                "value": "BOOL"
-              },
-              "class": "local",
-              "location": "",
-              "documentation": "",
-              "debug": false
-            },
-            "executionOrder": 0,
-            "draggable": true,
-            "selectable": true,
-            "deletable": true
-          },
-          "width": 24,
-          "height": 24,
-          "measured": {
-            "width": 24,
-            "height": 24
-          },
-          "draggable": true,
-          "selectable": true,
-          "selected": false,
-          "dragging": false
-        },
-        {
-          "id": "CONTACT_a95e1c9a-f4e1-438d-a4a8-6602d9fe4bdf",
-          "type": "contact",
-          "position": {
-            "x": 72,
-            "y": 130
-          },
-          "data": {
-            "handles": [
-              {
-                "glbPosition": {
-                  "x": 72,
-                  "y": 142
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 12
-                },
-                "id": "input",
-                "position": "left",
-                "isConnectable": false,
-                "type": "target",
-                "style": {
-                  "left": -3
-                }
-              },
-              {
-                "glbPosition": {
-                  "x": 96,
-                  "y": 142
-                },
-                "relPosition": {
-                  "x": 24,
-                  "y": 12
-                },
-                "id": "output",
-                "position": "right",
-                "isConnectable": false,
-                "type": "source",
-                "style": {
-                  "right": -3
-                }
-              }
-            ],
-            "variant": "default",
-            "inputHandles": [
-              {
-                "glbPosition": {
-                  "x": 72,
-                  "y": 142
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 12
-                },
-                "id": "input",
-                "position": "left",
-                "isConnectable": false,
-                "type": "target",
-                "style": {
-                  "left": -3
-                }
-              }
-            ],
-            "outputHandles": [
-              {
-                "glbPosition": {
-                  "x": 96,
-                  "y": 142
-                },
-                "relPosition": {
-                  "x": 24,
-                  "y": 12
-                },
-                "id": "output",
-                "position": "right",
-                "isConnectable": false,
-                "type": "source",
-                "style": {
-                  "right": -3
-                }
-              }
-            ],
-            "inputConnector": {
-              "glbPosition": {
-                "x": 72,
-                "y": 142
-              },
-              "relPosition": {
-                "x": 0,
-                "y": 12
-              },
-              "id": "input",
-              "position": "left",
-              "isConnectable": false,
-              "type": "target",
-              "style": {
-                "left": -3
-              }
-            },
-            "outputConnector": {
-              "glbPosition": {
-                "x": 96,
-                "y": 142
-              },
-              "relPosition": {
-                "x": 24,
-                "y": 12
-              },
-              "id": "output",
-              "position": "right",
-              "isConnectable": false,
-              "type": "source",
-              "style": {
-                "right": -3
-              }
-            },
-            "numericId": "3579511",
-            "variable": {
-              "id": "",
-              "name": "Mode_Manual",
-              "type": {
-                "definition": "base-type",
-                "value": "BOOL"
-              },
-              "class": "local",
-              "location": "",
-              "documentation": "",
-              "debug": false
-            },
-            "executionOrder": 0,
-            "draggable": true,
-            "selectable": true,
-            "deletable": true
-          },
-          "width": 24,
-          "height": 24,
-          "measured": {
-            "width": 24,
-            "height": 24
-          },
-          "draggable": true,
-          "selectable": true,
-          "selected": false,
-          "dragging": false
-        },
-        {
-          "id": "CONTACT_602f7e6c-6939-4cdf-abe0-3254ffe8d449",
-          "type": "contact",
-          "position": {
-            "x": 186,
-            "y": 130
-          },
-          "data": {
-            "handles": [
-              {
-                "glbPosition": {
-                  "x": 186,
-                  "y": 142
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 12
-                },
-                "id": "input",
-                "position": "left",
-                "isConnectable": false,
-                "type": "target",
-                "style": {
-                  "left": -3
-                }
-              },
-              {
-                "glbPosition": {
-                  "x": 210,
-                  "y": 142
-                },
-                "relPosition": {
-                  "x": 24,
-                  "y": 12
-                },
-                "id": "output",
-                "position": "right",
-                "isConnectable": false,
-                "type": "source",
-                "style": {
-                  "right": -3
-                }
-              }
-            ],
-            "variant": "default",
-            "inputHandles": [
-              {
-                "glbPosition": {
-                  "x": 186,
-                  "y": 142
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 12
-                },
-                "id": "input",
-                "position": "left",
-                "isConnectable": false,
-                "type": "target",
-                "style": {
-                  "left": -3
-                }
-              }
-            ],
-            "outputHandles": [
-              {
-                "glbPosition": {
-                  "x": 210,
-                  "y": 142
-                },
-                "relPosition": {
-                  "x": 24,
-                  "y": 12
-                },
-                "id": "output",
-                "position": "right",
-                "isConnectable": false,
-                "type": "source",
-                "style": {
-                  "right": -3
-                }
-              }
-            ],
-            "inputConnector": {
-              "glbPosition": {
-                "x": 186,
-                "y": 142
-              },
-              "relPosition": {
-                "x": 0,
-                "y": 12
-              },
-              "id": "input",
-              "position": "left",
-              "isConnectable": false,
-              "type": "target",
-              "style": {
-                "left": -3
-              }
-            },
-            "outputConnector": {
-              "glbPosition": {
-                "x": 210,
-                "y": 142
-              },
-              "relPosition": {
-                "x": 24,
-                "y": 12
-              },
-              "id": "output",
-              "position": "right",
-              "isConnectable": false,
-              "type": "source",
-              "style": {
-                "right": -3
-              }
-            },
-            "numericId": "2531117",
-            "variable": {
-              "id": "",
-              "name": "Man_Door",
-              "type": {
-                "definition": "base-type",
-                "value": "BOOL"
-              },
-              "class": "local",
-              "location": "",
-              "documentation": "",
-              "debug": false
-            },
-            "executionOrder": 0,
-            "draggable": true,
-            "selectable": true,
-            "deletable": true
-          },
-          "width": 24,
-          "height": 24,
-          "measured": {
-            "width": 24,
-            "height": 24
-          },
-          "draggable": true,
-          "selectable": true,
-          "selected": false,
-          "dragging": false
-        },
-        {
-          "id": "CONTACT_228576f5-46f6-4725-bcc6-581c5ec040ba",
-          "type": "contact",
-          "position": {
-            "x": 300,
-            "y": 130
-          },
-          "data": {
-            "handles": [
-              {
-                "glbPosition": {
-                  "x": 300,
-                  "y": 142
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 12
-                },
-                "id": "input",
-                "position": "left",
-                "isConnectable": false,
-                "type": "target",
-                "style": {
-                  "left": -3
-                }
-              },
-              {
-                "glbPosition": {
-                  "x": 324,
-                  "y": 142
-                },
-                "relPosition": {
-                  "x": 24,
-                  "y": 12
-                },
-                "id": "output",
-                "position": "right",
-                "isConnectable": false,
-                "type": "source",
-                "style": {
-                  "right": -3
-                }
-              }
-            ],
-            "variant": "negated",
-            "inputHandles": [
-              {
-                "glbPosition": {
-                  "x": 300,
-                  "y": 142
-                },
-                "relPosition": {
-                  "x": 0,
-                  "y": 12
-                },
-                "id": "input",
-                "position": "left",
-                "isConnectable": false,
-                "type": "target",
-                "style": {
-                  "left": -3
-                }
-              }
-            ],
-            "outputHandles": [
-              {
-                "glbPosition": {
-                  "x": 324,
-                  "y": 142
-                },
-                "relPosition": {
-                  "x": 24,
-                  "y": 12
-                },
-                "id": "output",
-                "position": "right",
-                "isConnectable": false,
-                "type": "source",
-                "style": {
-                  "right": -3
-                }
-              }
-            ],
-            "inputConnector": {
-              "glbPosition": {
-                "x": 300,
-                "y": 142
-              },
-              "relPosition": {
-                "x": 0,
-                "y": 12
-              },
-              "id": "input",
-              "position": "left",
-              "isConnectable": false,
-              "type": "target",
-              "style": {
-                "left": -3
-              }
-            },
-            "outputConnector": {
-              "glbPosition": {
-                "x": 324,
-                "y": 142
-              },
-              "relPosition": {
-                "x": 24,
-                "y": 12
-              },
-              "id": "output",
-              "position": "right",
-              "isConnectable": false,
-              "type": "source",
-              "style": {
-                "right": -3
-              }
-            },
-            "numericId": "6368603",
-            "variable": {
-              "id": "",
-              "name": "Jog_Block",
-              "type": {
-                "definition": "base-type",
-                "value": "BOOL"
-              },
-              "class": "local",
-              "location": "",
-              "documentation": "",
-              "debug": false
-            },
-            "executionOrder": 0,
-            "draggable": true,
-            "selectable": true,
-            "deletable": true
-          },
-          "width": 24,
-          "height": 24,
-          "measured": {
-            "width": 24,
-            "height": 24
-          },
-          "draggable": true,
-          "selectable": true,
-          "selected": false,
-          "dragging": false
-        },
-        {
-          "id": "PARALLEL_CLOSE_2c6b12ec-0793-43a9-bae7-bd5418836902",
+          "id": "PARALLEL_CLOSE_24d526a2-3a9c-4eca-954e-00a23ac84c47",
           "type": "parallel",
           "position": {
             "x": 369,
@@ -62689,11 +61061,11 @@ PROGRAM main
                 "right": 3
               }
             },
-            "numericId": "555340",
+            "numericId": "3845333",
             "parallelInputConnector": {
               "glbPosition": {
-                "x": 371,
-                "y": 51
+                "x": 259,
+                "y": 50
               },
               "relPosition": {
                 "x": 2,
@@ -62709,8 +61081,8 @@ PROGRAM main
             },
             "parallelOutputConnector": {
               "glbPosition": {
-                "x": 371,
-                "y": 49
+                "x": 259,
+                "y": 50
               },
               "relPosition": {
                 "x": 2,
@@ -62724,7 +61096,7 @@ PROGRAM main
                 "top": 1
               }
             },
-            "parallelOpenReference": "PARALLEL_OPEN_ebfaa0eb-31c3-496a-afcd-a048ab50998a",
+            "parallelOpenReference": "PARALLEL_OPEN_6db79655-b902-4c5f-b945-49921f54704a",
             "type": "close",
             "variable": {
               "name": ""
@@ -62746,8 +61118,884 @@ PROGRAM main
           "dragging": false
         },
         {
-          "id": "COIL_b4c70539-f718-4618-96ec-e9ab42f6cde8",
-          "type": "coil",
+          "id": "CONTACT_366c34b0-9e84-4a01-ad5d-7ec20d19abff",
+          "type": "contact",
+          "position": {
+            "x": 72,
+            "y": 38
+          },
+          "data": {
+            "handles": [
+              {
+                "glbPosition": {
+                  "x": 72,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 12
+                },
+                "id": "input",
+                "position": "left",
+                "isConnectable": false,
+                "type": "target",
+                "style": {
+                  "left": -3
+                }
+              },
+              {
+                "glbPosition": {
+                  "x": 96,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 24,
+                  "y": 12
+                },
+                "id": "output",
+                "position": "right",
+                "isConnectable": false,
+                "type": "source",
+                "style": {
+                  "right": -3
+                }
+              }
+            ],
+            "variant": "default",
+            "inputHandles": [
+              {
+                "glbPosition": {
+                  "x": 72,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 12
+                },
+                "id": "input",
+                "position": "left",
+                "isConnectable": false,
+                "type": "target",
+                "style": {
+                  "left": -3
+                }
+              }
+            ],
+            "outputHandles": [
+              {
+                "glbPosition": {
+                  "x": 96,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 24,
+                  "y": 12
+                },
+                "id": "output",
+                "position": "right",
+                "isConnectable": false,
+                "type": "source",
+                "style": {
+                  "right": -3
+                }
+              }
+            ],
+            "inputConnector": {
+              "glbPosition": {
+                "x": 72,
+                "y": 50
+              },
+              "relPosition": {
+                "x": 0,
+                "y": 12
+              },
+              "id": "input",
+              "position": "left",
+              "isConnectable": false,
+              "type": "target",
+              "style": {
+                "left": -3
+              }
+            },
+            "outputConnector": {
+              "glbPosition": {
+                "x": 96,
+                "y": 50
+              },
+              "relPosition": {
+                "x": 24,
+                "y": 12
+              },
+              "id": "output",
+              "position": "right",
+              "isConnectable": false,
+              "type": "source",
+              "style": {
+                "right": -3
+              }
+            },
+            "numericId": "7279478",
+            "variable": {
+              "id": "",
+              "name": "Mode_Auto",
+              "type": {
+                "definition": "base-type",
+                "value": "BOOL"
+              },
+              "class": "local",
+              "location": "",
+              "documentation": "Decoded ModeReq = 1: the sequencer controls the machine",
+              "debug": false
+            },
+            "executionOrder": 0,
+            "draggable": true,
+            "selectable": true,
+            "deletable": true
+          },
+          "width": 24,
+          "height": 24,
+          "measured": {
+            "width": 24,
+            "height": 24
+          },
+          "draggable": true,
+          "selectable": true,
+          "selected": false,
+          "dragging": false
+        },
+        {
+          "id": "CONTACT_1ac5aa83-7932-42ea-b004-e155812aea2f",
+          "type": "contact",
+          "position": {
+            "x": 186,
+            "y": 38
+          },
+          "data": {
+            "handles": [
+              {
+                "glbPosition": {
+                  "x": 186,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 12
+                },
+                "id": "input",
+                "position": "left",
+                "isConnectable": false,
+                "type": "target",
+                "style": {
+                  "left": -3
+                }
+              },
+              {
+                "glbPosition": {
+                  "x": 210,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 24,
+                  "y": 12
+                },
+                "id": "output",
+                "position": "right",
+                "isConnectable": false,
+                "type": "source",
+                "style": {
+                  "right": -3
+                }
+              }
+            ],
+            "variant": "risingEdge",
+            "inputHandles": [
+              {
+                "glbPosition": {
+                  "x": 186,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 12
+                },
+                "id": "input",
+                "position": "left",
+                "isConnectable": false,
+                "type": "target",
+                "style": {
+                  "left": -3
+                }
+              }
+            ],
+            "outputHandles": [
+              {
+                "glbPosition": {
+                  "x": 210,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 24,
+                  "y": 12
+                },
+                "id": "output",
+                "position": "right",
+                "isConnectable": false,
+                "type": "source",
+                "style": {
+                  "right": -3
+                }
+              }
+            ],
+            "inputConnector": {
+              "glbPosition": {
+                "x": 186,
+                "y": 50
+              },
+              "relPosition": {
+                "x": 0,
+                "y": 12
+              },
+              "id": "input",
+              "position": "left",
+              "isConnectable": false,
+              "type": "target",
+              "style": {
+                "left": -3
+              }
+            },
+            "outputConnector": {
+              "glbPosition": {
+                "x": 210,
+                "y": 50
+              },
+              "relPosition": {
+                "x": 24,
+                "y": 12
+              },
+              "id": "output",
+              "position": "right",
+              "isConnectable": false,
+              "type": "source",
+              "style": {
+                "right": -3
+              }
+            },
+            "numericId": "9468713",
+            "variable": {
+              "id": "",
+              "name": "Step_Index",
+              "type": {
+                "definition": "base-type",
+                "value": "BOOL"
+              },
+              "class": "local",
+              "location": "",
+              "documentation": "Step decode: Step = 20 (start-of-scan value)",
+              "debug": false
+            },
+            "executionOrder": 0,
+            "draggable": true,
+            "selectable": true,
+            "deletable": true
+          },
+          "width": 24,
+          "height": 24,
+          "measured": {
+            "width": 24,
+            "height": 24
+          },
+          "draggable": true,
+          "selectable": true,
+          "selected": false,
+          "dragging": false
+        },
+        {
+          "id": "CONTACT_19530971-5b8e-4230-808f-520c8d90515b",
+          "type": "contact",
+          "position": {
+            "x": 300,
+            "y": 38
+          },
+          "data": {
+            "handles": [
+              {
+                "glbPosition": {
+                  "x": 300,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 12
+                },
+                "id": "input",
+                "position": "left",
+                "isConnectable": false,
+                "type": "target",
+                "style": {
+                  "left": -3
+                }
+              },
+              {
+                "glbPosition": {
+                  "x": 324,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 24,
+                  "y": 12
+                },
+                "id": "output",
+                "position": "right",
+                "isConnectable": false,
+                "type": "source",
+                "style": {
+                  "right": -3
+                }
+              }
+            ],
+            "variant": "default",
+            "inputHandles": [
+              {
+                "glbPosition": {
+                  "x": 300,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 12
+                },
+                "id": "input",
+                "position": "left",
+                "isConnectable": false,
+                "type": "target",
+                "style": {
+                  "left": -3
+                }
+              }
+            ],
+            "outputHandles": [
+              {
+                "glbPosition": {
+                  "x": 324,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 24,
+                  "y": 12
+                },
+                "id": "output",
+                "position": "right",
+                "isConnectable": false,
+                "type": "source",
+                "style": {
+                  "right": -3
+                }
+              }
+            ],
+            "inputConnector": {
+              "glbPosition": {
+                "x": 300,
+                "y": 50
+              },
+              "relPosition": {
+                "x": 0,
+                "y": 12
+              },
+              "id": "input",
+              "position": "left",
+              "isConnectable": false,
+              "type": "target",
+              "style": {
+                "left": -3
+              }
+            },
+            "outputConnector": {
+              "glbPosition": {
+                "x": 324,
+                "y": 50
+              },
+              "relPosition": {
+                "x": 24,
+                "y": 12
+              },
+              "id": "output",
+              "position": "right",
+              "isConnectable": false,
+              "type": "source",
+              "style": {
+                "right": -3
+              }
+            },
+            "numericId": "3627023",
+            "variable": {
+              "id": "",
+              "name": "S2",
+              "type": {
+                "definition": "base-type",
+                "value": "BOOL"
+              },
+              "class": "local",
+              "location": "%MX0.0",
+              "documentation": "Sensor: bottle waiting at the entry door",
+              "debug": false
+            },
+            "executionOrder": 0,
+            "draggable": true,
+            "selectable": true,
+            "deletable": true
+          },
+          "width": 24,
+          "height": 24,
+          "measured": {
+            "width": 24,
+            "height": 24
+          },
+          "draggable": true,
+          "selectable": true,
+          "selected": false,
+          "dragging": false
+        },
+        {
+          "id": "CONTACT_3344f060-a25f-41cd-9e0d-d767cb53d32f",
+          "type": "contact",
+          "position": {
+            "x": 72,
+            "y": 130
+          },
+          "data": {
+            "handles": [
+              {
+                "glbPosition": {
+                  "x": 72,
+                  "y": 142
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 12
+                },
+                "id": "input",
+                "position": "left",
+                "isConnectable": false,
+                "type": "target",
+                "style": {
+                  "left": -3
+                }
+              },
+              {
+                "glbPosition": {
+                  "x": 96,
+                  "y": 142
+                },
+                "relPosition": {
+                  "x": 24,
+                  "y": 12
+                },
+                "id": "output",
+                "position": "right",
+                "isConnectable": false,
+                "type": "source",
+                "style": {
+                  "right": -3
+                }
+              }
+            ],
+            "variant": "default",
+            "inputHandles": [
+              {
+                "glbPosition": {
+                  "x": 72,
+                  "y": 142
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 12
+                },
+                "id": "input",
+                "position": "left",
+                "isConnectable": false,
+                "type": "target",
+                "style": {
+                  "left": -3
+                }
+              }
+            ],
+            "outputHandles": [
+              {
+                "glbPosition": {
+                  "x": 96,
+                  "y": 142
+                },
+                "relPosition": {
+                  "x": 24,
+                  "y": 12
+                },
+                "id": "output",
+                "position": "right",
+                "isConnectable": false,
+                "type": "source",
+                "style": {
+                  "right": -3
+                }
+              }
+            ],
+            "inputConnector": {
+              "glbPosition": {
+                "x": 72,
+                "y": 142
+              },
+              "relPosition": {
+                "x": 0,
+                "y": 12
+              },
+              "id": "input",
+              "position": "left",
+              "isConnectable": false,
+              "type": "target",
+              "style": {
+                "left": -3
+              }
+            },
+            "outputConnector": {
+              "glbPosition": {
+                "x": 96,
+                "y": 142
+              },
+              "relPosition": {
+                "x": 24,
+                "y": 12
+              },
+              "id": "output",
+              "position": "right",
+              "isConnectable": false,
+              "type": "source",
+              "style": {
+                "right": -3
+              }
+            },
+            "numericId": "2277698",
+            "variable": {
+              "id": "",
+              "name": "Mode_Manual",
+              "type": {
+                "definition": "base-type",
+                "value": "BOOL"
+              },
+              "class": "local",
+              "location": "",
+              "documentation": "Decoded ModeReq = 2: the operator jogs single actuators",
+              "debug": false
+            },
+            "executionOrder": 0,
+            "draggable": true,
+            "selectable": true,
+            "deletable": true
+          },
+          "width": 24,
+          "height": 24,
+          "measured": {
+            "width": 24,
+            "height": 24
+          },
+          "draggable": true,
+          "selectable": true,
+          "selected": false,
+          "dragging": false
+        },
+        {
+          "id": "CONTACT_c783e32e-41cf-4679-b3ea-682fb110c987",
+          "type": "contact",
+          "position": {
+            "x": 186,
+            "y": 130
+          },
+          "data": {
+            "handles": [
+              {
+                "glbPosition": {
+                  "x": 186,
+                  "y": 142
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 12
+                },
+                "id": "input",
+                "position": "left",
+                "isConnectable": false,
+                "type": "target",
+                "style": {
+                  "left": -3
+                }
+              },
+              {
+                "glbPosition": {
+                  "x": 210,
+                  "y": 142
+                },
+                "relPosition": {
+                  "x": 24,
+                  "y": 12
+                },
+                "id": "output",
+                "position": "right",
+                "isConnectable": false,
+                "type": "source",
+                "style": {
+                  "right": -3
+                }
+              }
+            ],
+            "variant": "risingEdge",
+            "inputHandles": [
+              {
+                "glbPosition": {
+                  "x": 186,
+                  "y": 142
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 12
+                },
+                "id": "input",
+                "position": "left",
+                "isConnectable": false,
+                "type": "target",
+                "style": {
+                  "left": -3
+                }
+              }
+            ],
+            "outputHandles": [
+              {
+                "glbPosition": {
+                  "x": 210,
+                  "y": 142
+                },
+                "relPosition": {
+                  "x": 24,
+                  "y": 12
+                },
+                "id": "output",
+                "position": "right",
+                "isConnectable": false,
+                "type": "source",
+                "style": {
+                  "right": -3
+                }
+              }
+            ],
+            "inputConnector": {
+              "glbPosition": {
+                "x": 186,
+                "y": 142
+              },
+              "relPosition": {
+                "x": 0,
+                "y": 12
+              },
+              "id": "input",
+              "position": "left",
+              "isConnectable": false,
+              "type": "target",
+              "style": {
+                "left": -3
+              }
+            },
+            "outputConnector": {
+              "glbPosition": {
+                "x": 210,
+                "y": 142
+              },
+              "relPosition": {
+                "x": 24,
+                "y": 12
+              },
+              "id": "output",
+              "position": "right",
+              "isConnectable": false,
+              "type": "source",
+              "style": {
+                "right": -3
+              }
+            },
+            "numericId": "4536627",
+            "variable": {
+              "id": "",
+              "name": "Man_Door",
+              "type": {
+                "definition": "base-type",
+                "value": "BOOL"
+              },
+              "class": "local",
+              "location": "%MX2.1",
+              "documentation": "HMI manual button: entry door, one 0.5 s pulse (one bottle) per press, not into a loaded entry pocket (Entry_Load)",
+              "debug": false
+            },
+            "executionOrder": 0,
+            "draggable": true,
+            "selectable": true,
+            "deletable": true
+          },
+          "width": 24,
+          "height": 24,
+          "measured": {
+            "width": 24,
+            "height": 24
+          },
+          "draggable": true,
+          "selectable": true,
+          "selected": false,
+          "dragging": false
+        },
+        {
+          "id": "CONTACT_7001cba5-f0c3-46e0-a4d4-adba06f1287b",
+          "type": "contact",
+          "position": {
+            "x": 300,
+            "y": 130
+          },
+          "data": {
+            "handles": [
+              {
+                "glbPosition": {
+                  "x": 300,
+                  "y": 142
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 12
+                },
+                "id": "input",
+                "position": "left",
+                "isConnectable": false,
+                "type": "target",
+                "style": {
+                  "left": -3
+                }
+              },
+              {
+                "glbPosition": {
+                  "x": 324,
+                  "y": 142
+                },
+                "relPosition": {
+                  "x": 24,
+                  "y": 12
+                },
+                "id": "output",
+                "position": "right",
+                "isConnectable": false,
+                "type": "source",
+                "style": {
+                  "right": -3
+                }
+              }
+            ],
+            "variant": "negated",
+            "inputHandles": [
+              {
+                "glbPosition": {
+                  "x": 300,
+                  "y": 142
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 12
+                },
+                "id": "input",
+                "position": "left",
+                "isConnectable": false,
+                "type": "target",
+                "style": {
+                  "left": -3
+                }
+              }
+            ],
+            "outputHandles": [
+              {
+                "glbPosition": {
+                  "x": 324,
+                  "y": 142
+                },
+                "relPosition": {
+                  "x": 24,
+                  "y": 12
+                },
+                "id": "output",
+                "position": "right",
+                "isConnectable": false,
+                "type": "source",
+                "style": {
+                  "right": -3
+                }
+              }
+            ],
+            "inputConnector": {
+              "glbPosition": {
+                "x": 300,
+                "y": 142
+              },
+              "relPosition": {
+                "x": 0,
+                "y": 12
+              },
+              "id": "input",
+              "position": "left",
+              "isConnectable": false,
+              "type": "target",
+              "style": {
+                "left": -3
+              }
+            },
+            "outputConnector": {
+              "glbPosition": {
+                "x": 324,
+                "y": 142
+              },
+              "relPosition": {
+                "x": 24,
+                "y": 12
+              },
+              "id": "output",
+              "position": "right",
+              "isConnectable": false,
+              "type": "source",
+              "style": {
+                "right": -3
+              }
+            },
+            "numericId": "6071643",
+            "variable": {
+              "id": "",
+              "name": "Jog_Block",
+              "type": {
+                "definition": "base-type",
+                "value": "BOOL"
+              },
+              "class": "local",
+              "location": "%MX3.2",
+              "documentation": "Jog watchdog (HMI issue I3): a manual button held > 10 s, e.g. HMI page closed while pressing it. Manual outputs ignored until all Man_* are released",
+              "debug": false
+            },
+            "executionOrder": 0,
+            "draggable": true,
+            "selectable": true,
+            "deletable": true
+          },
+          "width": 24,
+          "height": 24,
+          "measured": {
+            "width": 24,
+            "height": 24
+          },
+          "draggable": true,
+          "selectable": true,
+          "selected": false,
+          "dragging": false
+        },
+        {
+          "id": "CONTACT_dff92931-83b3-4ff7-a466-6d8b7b1abe23",
+          "type": "contact",
           "position": {
             "x": 418,
             "y": 38
@@ -62773,11 +62021,11 @@ PROGRAM main
               },
               {
                 "glbPosition": {
-                  "x": 446,
+                  "x": 442,
                   "y": 50
                 },
                 "relPosition": {
-                  "x": 28,
+                  "x": 24,
                   "y": 12
                 },
                 "id": "output",
@@ -62789,7 +62037,7 @@ PROGRAM main
                 }
               }
             ],
-            "variant": "default",
+            "variant": "negated",
             "inputHandles": [
               {
                 "glbPosition": {
@@ -62812,11 +62060,11 @@ PROGRAM main
             "outputHandles": [
               {
                 "glbPosition": {
-                  "x": 446,
+                  "x": 442,
                   "y": 50
                 },
                 "relPosition": {
-                  "x": 28,
+                  "x": 24,
                   "y": 12
                 },
                 "id": "output",
@@ -62847,11 +62095,11 @@ PROGRAM main
             },
             "outputConnector": {
               "glbPosition": {
-                "x": 446,
+                "x": 442,
                 "y": 50
               },
               "relPosition": {
-                "x": 28,
+                "x": 24,
                 "y": 12
               },
               "id": "output",
@@ -62862,19 +62110,28 @@ PROGRAM main
                 "right": -3
               }
             },
-            "numericId": "3651621",
+            "numericId": "9928145",
             "variable": {
-              "name": "Req_Door"
+              "id": "",
+              "name": "Entry_Load",
+              "type": {
+                "definition": "base-type",
+                "value": "BOOL"
+              },
+              "class": "local",
+              "location": "%MX3.1",
+              "documentation": "Entry pocket loaded by the door, belt not moved yet: set by Req_Door, reset by S8_Edge. Blocks a second door pulse after a stop in INDEX",
+              "debug": false
             },
             "executionOrder": 0,
             "draggable": true,
             "selectable": true,
             "deletable": true
           },
-          "width": 28,
+          "width": 24,
           "height": 24,
           "measured": {
-            "width": 28,
+            "width": 24,
             "height": 24
           },
           "draggable": true,
@@ -62883,17 +62140,282 @@ PROGRAM main
           "dragging": false
         },
         {
-          "id": "right-rail-rung_main_2897cec0-1504-43ae-8842-c3e5f168c058",
+          "id": "BLOCK_077c8d1a-06c2-4db2-ba50-f304aa97cefd",
+          "type": "block",
+          "position": {
+            "x": 607,
+            "y": 14
+          },
+          "data": {
+            "handles": [
+              {
+                "glbPosition": {
+                  "x": 607,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 36
+                },
+                "id": "IN",
+                "position": "left",
+                "type": "target",
+                "isConnectable": false,
+                "style": {
+                  "top": 36,
+                  "left": 0
+                }
+              },
+              {
+                "glbPosition": {
+                  "x": 607,
+                  "y": 90
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 76
+                },
+                "id": "PT",
+                "position": "left",
+                "type": "target",
+                "isConnectable": false,
+                "style": {
+                  "top": 76,
+                  "left": 0
+                }
+              },
+              {
+                "glbPosition": {
+                  "x": 673,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 66,
+                  "y": 36
+                },
+                "id": "Q",
+                "position": "right",
+                "type": "source",
+                "isConnectable": false,
+                "style": {
+                  "top": 36,
+                  "right": 0
+                }
+              },
+              {
+                "glbPosition": {
+                  "x": 673,
+                  "y": 90
+                },
+                "relPosition": {
+                  "x": 66,
+                  "y": 76
+                },
+                "id": "ET",
+                "position": "right",
+                "type": "source",
+                "isConnectable": false,
+                "style": {
+                  "top": 76,
+                  "right": 0
+                }
+              }
+            ],
+            "inputHandles": [
+              {
+                "glbPosition": {
+                  "x": 607,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 36
+                },
+                "id": "IN",
+                "position": "left",
+                "type": "target",
+                "isConnectable": false,
+                "style": {
+                  "top": 36,
+                  "left": 0
+                }
+              },
+              {
+                "glbPosition": {
+                  "x": 607,
+                  "y": 90
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 76
+                },
+                "id": "PT",
+                "position": "left",
+                "type": "target",
+                "isConnectable": false,
+                "style": {
+                  "top": 76,
+                  "left": 0
+                }
+              }
+            ],
+            "outputHandles": [
+              {
+                "glbPosition": {
+                  "x": 673,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 66,
+                  "y": 36
+                },
+                "id": "Q",
+                "position": "right",
+                "type": "source",
+                "isConnectable": false,
+                "style": {
+                  "top": 36,
+                  "right": 0
+                }
+              },
+              {
+                "glbPosition": {
+                  "x": 673,
+                  "y": 90
+                },
+                "relPosition": {
+                  "x": 66,
+                  "y": 76
+                },
+                "id": "ET",
+                "position": "right",
+                "type": "source",
+                "isConnectable": false,
+                "style": {
+                  "top": 76,
+                  "right": 0
+                }
+              }
+            ],
+            "inputConnector": {
+              "glbPosition": {
+                "x": 607,
+                "y": 50
+              },
+              "relPosition": {
+                "x": 0,
+                "y": 36
+              },
+              "id": "IN",
+              "position": "left",
+              "type": "target",
+              "isConnectable": false,
+              "style": {
+                "top": 36,
+                "left": 0
+              }
+            },
+            "outputConnector": {
+              "glbPosition": {
+                "x": 673,
+                "y": 50
+              },
+              "relPosition": {
+                "x": 66,
+                "y": 36
+              },
+              "id": "Q",
+              "position": "right",
+              "type": "source",
+              "isConnectable": false,
+              "style": {
+                "top": 36,
+                "right": 0
+              }
+            },
+            "numericId": "8680542",
+            "variant": {
+              "name": "TP",
+              "type": "function-block",
+              "variables": [
+                {
+                  "name": "IN",
+                  "class": "input",
+                  "type": {
+                    "definition": "base-type",
+                    "value": "BOOL"
+                  }
+                },
+                {
+                  "name": "PT",
+                  "class": "input",
+                  "type": {
+                    "definition": "base-type",
+                    "value": "TIME"
+                  }
+                },
+                {
+                  "name": "Q",
+                  "class": "output",
+                  "type": {
+                    "definition": "base-type",
+                    "value": "BOOL"
+                  }
+                },
+                {
+                  "name": "ET",
+                  "class": "output",
+                  "type": {
+                    "definition": "base-type",
+                    "value": "TIME"
+                  }
+                }
+              ],
+              "documentation": "The pulse timer can be used to generate output pulses of a given time duration.",
+              "extensible": false
+            },
+            "variable": {
+              "name": "Door_TP"
+            },
+            "executionOrder": 0,
+            "executionControl": false,
+            "lockExecutionControl": false,
+            "connectedVariables": [
+              {
+                "handleId": "PT",
+                "type": "input",
+                "variable": {
+                  "name": "T#500ms"
+                }
+              }
+            ],
+            "draggable": true,
+            "selectable": true,
+            "deletable": true
+          },
+          "width": 66,
+          "height": 100,
+          "measured": {
+            "width": 66,
+            "height": 100
+          },
+          "draggable": true,
+          "selectable": true,
+          "selected": false,
+          "dragging": false
+        },
+        {
+          "id": "right-rail-rung_main_8827839c-b173-4ef7-9155-e2ffec7e0abf",
           "type": "powerRail",
           "position": {
-            "x": 556,
+            "x": 933,
             "y": 30
           },
           "data": {
             "handles": [
               {
                 "glbPosition": {
-                  "x": 559,
+                  "x": 936,
                   "y": 50
                 },
                 "relPosition": {
@@ -62907,14 +62429,13 @@ PROGRAM main
                 "style": {
                   "top": 20,
                   "left": -3
-                },
-                "x": 442
+                }
               }
             ],
             "inputHandles": [
               {
                 "glbPosition": {
-                  "x": 559,
+                  "x": 936,
                   "y": 50
                 },
                 "relPosition": {
@@ -62934,7 +62455,7 @@ PROGRAM main
             "outputHandles": [],
             "inputConnector": {
               "glbPosition": {
-                "x": 559,
+                "x": 936,
                 "y": 50
               },
               "relPosition": {
@@ -62950,7 +62471,769 @@ PROGRAM main
                 "left": -3
               }
             },
-            "numericId": "3628752",
+            "numericId": "3995443",
+            "variant": "right",
+            "variable": {
+              "name": ""
+            },
+            "executionOrder": 0,
+            "draggable": false,
+            "selectable": false,
+            "deletable": false
+          },
+          "width": 3,
+          "height": 40,
+          "measured": {
+            "width": 3,
+            "height": 40
+          },
+          "draggable": false,
+          "selectable": false,
+          "selected": false,
+          "dragging": false
+        },
+        {
+          "id": "VARIABLE_27e4b779-25f2-446b-84aa-b2bcb182b9cc",
+          "type": "variable",
+          "position": {
+            "x": 497,
+            "y": 74
+          },
+          "width": 80,
+          "height": 32,
+          "measured": {
+            "width": 80,
+            "height": 32
+          },
+          "data": {
+            "handles": [
+              {
+                "glbPosition": {
+                  "x": 577,
+                  "y": 90
+                },
+                "relPosition": {
+                  "x": 80,
+                  "y": 16
+                },
+                "id": "output",
+                "position": "right",
+                "isConnectable": false,
+                "type": "source"
+              }
+            ],
+            "inputHandles": [],
+            "outputHandles": [
+              {
+                "glbPosition": {
+                  "x": 577,
+                  "y": 90
+                },
+                "relPosition": {
+                  "x": 80,
+                  "y": 16
+                },
+                "id": "output",
+                "position": "right",
+                "isConnectable": false,
+                "type": "source"
+              }
+            ],
+            "outputConnector": {
+              "glbPosition": {
+                "x": 577,
+                "y": 90
+              },
+              "relPosition": {
+                "x": 80,
+                "y": 16
+              },
+              "id": "output",
+              "position": "right",
+              "isConnectable": false,
+              "type": "source"
+            },
+            "numericId": "7516531",
+            "variable": {
+              "name": "T#500ms"
+            },
+            "executionOrder": 0,
+            "variant": "input",
+            "block": {
+              "id": "BLOCK_077c8d1a-06c2-4db2-ba50-f304aa97cefd",
+              "handleId": "PT",
+              "variableType": {
+                "name": "PT",
+                "class": "input",
+                "type": {
+                  "definition": "base-type",
+                  "value": "TIME"
+                }
+              }
+            },
+            "draggable": false,
+            "selectable": true,
+            "deletable": false
+          },
+          "deletable": false,
+          "selectable": true,
+          "draggable": false,
+          "selected": false,
+          "dragging": false
+        },
+        {
+          "id": "VARIABLE_4213a409-b4df-4c51-aaf0-ede8de692489",
+          "type": "variable",
+          "position": {
+            "x": 703,
+            "y": 74
+          },
+          "width": 80,
+          "height": 32,
+          "measured": {
+            "width": 80,
+            "height": 32
+          },
+          "data": {
+            "handles": [
+              {
+                "glbPosition": {
+                  "x": 703,
+                  "y": 90
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 16
+                },
+                "id": "input",
+                "position": "left",
+                "isConnectable": false,
+                "type": "target"
+              }
+            ],
+            "inputHandles": [
+              {
+                "glbPosition": {
+                  "x": 703,
+                  "y": 90
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 16
+                },
+                "id": "input",
+                "position": "left",
+                "isConnectable": false,
+                "type": "target"
+              }
+            ],
+            "outputHandles": [],
+            "inputConnector": {
+              "glbPosition": {
+                "x": 703,
+                "y": 90
+              },
+              "relPosition": {
+                "x": 0,
+                "y": 16
+              },
+              "id": "input",
+              "position": "left",
+              "isConnectable": false,
+              "type": "target"
+            },
+            "numericId": "2166953",
+            "variable": {
+              "name": ""
+            },
+            "executionOrder": 0,
+            "variant": "output",
+            "block": {
+              "id": "BLOCK_077c8d1a-06c2-4db2-ba50-f304aa97cefd",
+              "handleId": "ET",
+              "variableType": {
+                "name": "ET",
+                "class": "output",
+                "type": {
+                  "definition": "base-type",
+                  "value": "TIME"
+                }
+              }
+            },
+            "draggable": false,
+            "selectable": true,
+            "deletable": false
+          },
+          "deletable": false,
+          "selectable": true,
+          "draggable": false,
+          "selected": false,
+          "dragging": false
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_left-rail-rung_main_8827839c-b173-4ef7-9155-e2ffec7e0abf_PARALLEL_OPEN_6db79655-b902-4c5f-b945-49921f54704a__left-rail_input",
+          "source": "left-rail-rung_main_8827839c-b173-4ef7-9155-e2ffec7e0abf",
+          "target": "PARALLEL_OPEN_6db79655-b902-4c5f-b945-49921f54704a",
+          "sourceHandle": "left-rail",
+          "targetHandle": "input"
+        },
+        {
+          "id": "e_PARALLEL_OPEN_6db79655-b902-4c5f-b945-49921f54704a_CONTACT_366c34b0-9e84-4a01-ad5d-7ec20d19abff__output-right_input",
+          "source": "PARALLEL_OPEN_6db79655-b902-4c5f-b945-49921f54704a",
+          "target": "CONTACT_366c34b0-9e84-4a01-ad5d-7ec20d19abff",
+          "sourceHandle": "output-right",
+          "targetHandle": "input"
+        },
+        {
+          "id": "e_CONTACT_366c34b0-9e84-4a01-ad5d-7ec20d19abff_CONTACT_1ac5aa83-7932-42ea-b004-e155812aea2f__output_input",
+          "source": "CONTACT_366c34b0-9e84-4a01-ad5d-7ec20d19abff",
+          "target": "CONTACT_1ac5aa83-7932-42ea-b004-e155812aea2f",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "e_CONTACT_1ac5aa83-7932-42ea-b004-e155812aea2f_CONTACT_19530971-5b8e-4230-808f-520c8d90515b__output_input",
+          "source": "CONTACT_1ac5aa83-7932-42ea-b004-e155812aea2f",
+          "target": "CONTACT_19530971-5b8e-4230-808f-520c8d90515b",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "e_CONTACT_19530971-5b8e-4230-808f-520c8d90515b_PARALLEL_CLOSE_24d526a2-3a9c-4eca-954e-00a23ac84c47__output_input",
+          "source": "CONTACT_19530971-5b8e-4230-808f-520c8d90515b",
+          "target": "PARALLEL_CLOSE_24d526a2-3a9c-4eca-954e-00a23ac84c47",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "e_PARALLEL_OPEN_6db79655-b902-4c5f-b945-49921f54704a_CONTACT_3344f060-a25f-41cd-9e0d-d767cb53d32f__output-down_input",
+          "source": "PARALLEL_OPEN_6db79655-b902-4c5f-b945-49921f54704a",
+          "target": "CONTACT_3344f060-a25f-41cd-9e0d-d767cb53d32f",
+          "sourceHandle": "output-down",
+          "targetHandle": "input"
+        },
+        {
+          "id": "e_CONTACT_3344f060-a25f-41cd-9e0d-d767cb53d32f_CONTACT_c783e32e-41cf-4679-b3ea-682fb110c987__output_input",
+          "source": "CONTACT_3344f060-a25f-41cd-9e0d-d767cb53d32f",
+          "target": "CONTACT_c783e32e-41cf-4679-b3ea-682fb110c987",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "e_CONTACT_c783e32e-41cf-4679-b3ea-682fb110c987_CONTACT_7001cba5-f0c3-46e0-a4d4-adba06f1287b__output_input",
+          "source": "CONTACT_c783e32e-41cf-4679-b3ea-682fb110c987",
+          "target": "CONTACT_7001cba5-f0c3-46e0-a4d4-adba06f1287b",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "e_CONTACT_7001cba5-f0c3-46e0-a4d4-adba06f1287b_PARALLEL_CLOSE_24d526a2-3a9c-4eca-954e-00a23ac84c47__output_input-down",
+          "source": "CONTACT_7001cba5-f0c3-46e0-a4d4-adba06f1287b",
+          "target": "PARALLEL_CLOSE_24d526a2-3a9c-4eca-954e-00a23ac84c47",
+          "sourceHandle": "output",
+          "targetHandle": "input-down"
+        },
+        {
+          "id": "e_PARALLEL_CLOSE_24d526a2-3a9c-4eca-954e-00a23ac84c47_CONTACT_dff92931-83b3-4ff7-a466-6d8b7b1abe23__output-right_input",
+          "source": "PARALLEL_CLOSE_24d526a2-3a9c-4eca-954e-00a23ac84c47",
+          "target": "CONTACT_dff92931-83b3-4ff7-a466-6d8b7b1abe23",
+          "sourceHandle": "output-right",
+          "targetHandle": "input"
+        },
+        {
+          "id": "e_CONTACT_dff92931-83b3-4ff7-a466-6d8b7b1abe23_BLOCK_077c8d1a-06c2-4db2-ba50-f304aa97cefd__output_IN",
+          "source": "CONTACT_dff92931-83b3-4ff7-a466-6d8b7b1abe23",
+          "target": "BLOCK_077c8d1a-06c2-4db2-ba50-f304aa97cefd",
+          "sourceHandle": "output",
+          "targetHandle": "IN"
+        },
+        {
+          "id": "e_VARIABLE_27e4b779-25f2-446b-84aa-b2bcb182b9cc_BLOCK_077c8d1a-06c2-4db2-ba50-f304aa97cefd__output_PT",
+          "source": "VARIABLE_27e4b779-25f2-446b-84aa-b2bcb182b9cc",
+          "target": "BLOCK_077c8d1a-06c2-4db2-ba50-f304aa97cefd",
+          "sourceHandle": "output",
+          "targetHandle": "PT"
+        },
+        {
+          "id": "e_BLOCK_077c8d1a-06c2-4db2-ba50-f304aa97cefd_VARIABLE_4213a409-b4df-4c51-aaf0-ede8de692489__ET_input",
+          "source": "BLOCK_077c8d1a-06c2-4db2-ba50-f304aa97cefd",
+          "target": "VARIABLE_4213a409-b4df-4c51-aaf0-ede8de692489",
+          "sourceHandle": "ET",
+          "targetHandle": "input"
+        },
+        {
+          "id": "e_BLOCK_077c8d1a-06c2-4db2-ba50-f304aa97cefd_right-rail-rung_main_8827839c-b173-4ef7-9155-e2ffec7e0abf__Q_right-rail",
+          "source": "BLOCK_077c8d1a-06c2-4db2-ba50-f304aa97cefd",
+          "target": "right-rail-rung_main_8827839c-b173-4ef7-9155-e2ffec7e0abf",
+          "sourceHandle": "Q",
+          "targetHandle": "right-rail"
+        }
+      ]
+    },
+    {
+      "id": "rung_main_e1c7ca14-2b0d-40f1-8a7f-17961a4081f2",
+      "comment": "Door 2/2: door request = Door_TP pulse, in Auto and in Manual (rung 49). No hold-to-run branch: with it the door would stay open as long as Man_Door is held and let a second bottle into the pocket.",
+      "defaultBounds": [
+        300,
+        100
+      ],
+      "reactFlowViewport": [
+        323,
+        120
+      ],
+      "selectedNodes": [],
+      "handleBranches": [],
+      "nodes": [
+        {
+          "id": "left-rail-rung_main_e1c7ca14-2b0d-40f1-8a7f-17961a4081f2",
+          "type": "powerRail",
+          "position": {
+            "x": 0,
+            "y": 30
+          },
+          "data": {
+            "handles": [
+              {
+                "glbPosition": {
+                  "x": 3,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 3,
+                  "y": 20
+                },
+                "id": "left-rail",
+                "position": "right",
+                "type": "source",
+                "isConnectable": false,
+                "style": {
+                  "top": 20,
+                  "right": -3
+                }
+              }
+            ],
+            "inputHandles": [],
+            "outputHandles": [
+              {
+                "glbPosition": {
+                  "x": 3,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 3,
+                  "y": 20
+                },
+                "id": "left-rail",
+                "position": "right",
+                "type": "source",
+                "isConnectable": false,
+                "style": {
+                  "top": 20,
+                  "right": -3
+                }
+              }
+            ],
+            "outputConnector": {
+              "glbPosition": {
+                "x": 3,
+                "y": 50
+              },
+              "relPosition": {
+                "x": 3,
+                "y": 20
+              },
+              "id": "left-rail",
+              "position": "right",
+              "type": "source",
+              "isConnectable": false,
+              "style": {
+                "top": 20,
+                "right": -3
+              }
+            },
+            "numericId": "5384223",
+            "variant": "left",
+            "variable": {
+              "name": ""
+            },
+            "executionOrder": 0,
+            "draggable": false,
+            "selectable": false,
+            "deletable": false
+          },
+          "width": 3,
+          "height": 40,
+          "measured": {
+            "width": 3,
+            "height": 40
+          },
+          "draggable": false,
+          "selectable": false,
+          "selected": false,
+          "dragging": false
+        },
+        {
+          "id": "CONTACT_f6b2616a-3f93-42a3-a41f-2fde2b930af2",
+          "type": "contact",
+          "position": {
+            "x": 68,
+            "y": 38
+          },
+          "data": {
+            "handles": [
+              {
+                "glbPosition": {
+                  "x": 68,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 12
+                },
+                "id": "input",
+                "position": "left",
+                "isConnectable": false,
+                "type": "target",
+                "style": {
+                  "left": -3
+                }
+              },
+              {
+                "glbPosition": {
+                  "x": 92,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 24,
+                  "y": 12
+                },
+                "id": "output",
+                "position": "right",
+                "isConnectable": false,
+                "type": "source",
+                "style": {
+                  "right": -3
+                }
+              }
+            ],
+            "variant": "default",
+            "inputHandles": [
+              {
+                "glbPosition": {
+                  "x": 68,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 12
+                },
+                "id": "input",
+                "position": "left",
+                "isConnectable": false,
+                "type": "target",
+                "style": {
+                  "left": -3
+                }
+              }
+            ],
+            "outputHandles": [
+              {
+                "glbPosition": {
+                  "x": 92,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 24,
+                  "y": 12
+                },
+                "id": "output",
+                "position": "right",
+                "isConnectable": false,
+                "type": "source",
+                "style": {
+                  "right": -3
+                }
+              }
+            ],
+            "inputConnector": {
+              "glbPosition": {
+                "x": 68,
+                "y": 50
+              },
+              "relPosition": {
+                "x": 0,
+                "y": 12
+              },
+              "id": "input",
+              "position": "left",
+              "isConnectable": false,
+              "type": "target",
+              "style": {
+                "left": -3
+              }
+            },
+            "outputConnector": {
+              "glbPosition": {
+                "x": 92,
+                "y": 50
+              },
+              "relPosition": {
+                "x": 24,
+                "y": 12
+              },
+              "id": "output",
+              "position": "right",
+              "isConnectable": false,
+              "type": "source",
+              "style": {
+                "right": -3
+              }
+            },
+            "numericId": "4003770",
+            "variable": {
+              "id": "",
+              "name": "Door_TP.Q",
+              "type": {
+                "definition": "base-type",
+                "value": "BOOL"
+              },
+              "class": "local",
+              "location": "",
+              "documentation": "Door pulse 0.5 s at the start of INDEX if S2",
+              "debug": false
+            },
+            "executionOrder": 0,
+            "draggable": true,
+            "selectable": true,
+            "deletable": true
+          },
+          "width": 24,
+          "height": 24,
+          "measured": {
+            "width": 24,
+            "height": 24
+          },
+          "draggable": true,
+          "selectable": true,
+          "selected": false,
+          "dragging": false
+        },
+        {
+          "id": "COIL_2848fe87-5b31-4655-8611-3b2ae0619170",
+          "type": "coil",
+          "position": {
+            "x": 182,
+            "y": 38
+          },
+          "data": {
+            "handles": [
+              {
+                "glbPosition": {
+                  "x": 182,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 12
+                },
+                "id": "input",
+                "position": "left",
+                "isConnectable": false,
+                "type": "target",
+                "style": {
+                  "left": -3
+                }
+              },
+              {
+                "glbPosition": {
+                  "x": 210,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 28,
+                  "y": 12
+                },
+                "id": "output",
+                "position": "right",
+                "isConnectable": false,
+                "type": "source",
+                "style": {
+                  "right": -3
+                }
+              }
+            ],
+            "variant": "default",
+            "inputHandles": [
+              {
+                "glbPosition": {
+                  "x": 182,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 0,
+                  "y": 12
+                },
+                "id": "input",
+                "position": "left",
+                "isConnectable": false,
+                "type": "target",
+                "style": {
+                  "left": -3
+                }
+              }
+            ],
+            "outputHandles": [
+              {
+                "glbPosition": {
+                  "x": 210,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 28,
+                  "y": 12
+                },
+                "id": "output",
+                "position": "right",
+                "isConnectable": false,
+                "type": "source",
+                "style": {
+                  "right": -3
+                }
+              }
+            ],
+            "inputConnector": {
+              "glbPosition": {
+                "x": 182,
+                "y": 50
+              },
+              "relPosition": {
+                "x": 0,
+                "y": 12
+              },
+              "id": "input",
+              "position": "left",
+              "isConnectable": false,
+              "type": "target",
+              "style": {
+                "left": -3
+              }
+            },
+            "outputConnector": {
+              "glbPosition": {
+                "x": 210,
+                "y": 50
+              },
+              "relPosition": {
+                "x": 28,
+                "y": 12
+              },
+              "id": "output",
+              "position": "right",
+              "isConnectable": false,
+              "type": "source",
+              "style": {
+                "right": -3
+              }
+            },
+            "numericId": "5243973",
+            "variable": {
+              "id": "",
+              "name": "Req_Door",
+              "type": {
+                "definition": "base-type",
+                "value": "BOOL"
+              },
+              "class": "local",
+              "location": "",
+              "documentation": "Request door (Door_TP pulse OR Man_Door)",
+              "debug": false
+            },
+            "executionOrder": 0,
+            "draggable": true,
+            "selectable": true,
+            "deletable": true
+          },
+          "width": 28,
+          "height": 24,
+          "measured": {
+            "width": 28,
+            "height": 24
+          },
+          "draggable": true,
+          "selectable": true,
+          "selected": false,
+          "dragging": false
+        },
+        {
+          "id": "right-rail-rung_main_e1c7ca14-2b0d-40f1-8a7f-17961a4081f2",
+          "type": "powerRail",
+          "position": {
+            "x": 320,
+            "y": 30
+          },
+          "data": {
+            "handles": [
+              {
+                "glbPosition": {
+                  "x": 323,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 3,
+                  "y": 20
+                },
+                "id": "right-rail",
+                "position": "left",
+                "type": "target",
+                "isConnectable": false,
+                "style": {
+                  "top": 20,
+                  "left": -3
+                }
+              }
+            ],
+            "inputHandles": [
+              {
+                "glbPosition": {
+                  "x": 323,
+                  "y": 50
+                },
+                "relPosition": {
+                  "x": 3,
+                  "y": 20
+                },
+                "id": "right-rail",
+                "position": "left",
+                "type": "target",
+                "isConnectable": false,
+                "style": {
+                  "top": 20,
+                  "left": -3
+                }
+              }
+            ],
+            "outputHandles": [],
+            "inputConnector": {
+              "glbPosition": {
+                "x": 323,
+                "y": 50
+              },
+              "relPosition": {
+                "x": 3,
+                "y": 20
+              },
+              "id": "right-rail",
+              "position": "left",
+              "type": "target",
+              "isConnectable": false,
+              "style": {
+                "top": 20,
+                "left": -3
+              }
+            },
+            "numericId": "9397485",
             "variant": "right",
             "variable": {
               "name": ""
@@ -62974,71 +63257,27 @@ PROGRAM main
       ],
       "edges": [
         {
-          "id": "e_left-rail-rung_main_2897cec0-1504-43ae-8842-c3e5f168c058_PARALLEL_OPEN_ebfaa0eb-31c3-496a-afcd-a048ab50998a__left-rail_input",
-          "source": "left-rail-rung_main_2897cec0-1504-43ae-8842-c3e5f168c058",
-          "target": "PARALLEL_OPEN_ebfaa0eb-31c3-496a-afcd-a048ab50998a",
+          "id": "e_left-rail-rung_main_e1c7ca14-2b0d-40f1-8a7f-17961a4081f2_CONTACT_f6b2616a-3f93-42a3-a41f-2fde2b930af2__left-rail_input",
+          "source": "left-rail-rung_main_e1c7ca14-2b0d-40f1-8a7f-17961a4081f2",
+          "target": "CONTACT_f6b2616a-3f93-42a3-a41f-2fde2b930af2",
           "sourceHandle": "left-rail",
           "targetHandle": "input"
         },
         {
-          "id": "e_PARALLEL_OPEN_ebfaa0eb-31c3-496a-afcd-a048ab50998a_CONTACT_1b6c837e-77a8-4bdf-8e80-f1fa1fa6b487__output-right_input",
-          "source": "PARALLEL_OPEN_ebfaa0eb-31c3-496a-afcd-a048ab50998a",
-          "target": "CONTACT_1b6c837e-77a8-4bdf-8e80-f1fa1fa6b487",
-          "sourceHandle": "output-right",
-          "targetHandle": "input"
-        },
-        {
-          "id": "e_CONTACT_1b6c837e-77a8-4bdf-8e80-f1fa1fa6b487_PARALLEL_CLOSE_2c6b12ec-0793-43a9-bae7-bd5418836902__output_input",
-          "source": "CONTACT_1b6c837e-77a8-4bdf-8e80-f1fa1fa6b487",
-          "target": "PARALLEL_CLOSE_2c6b12ec-0793-43a9-bae7-bd5418836902",
+          "id": "e_CONTACT_f6b2616a-3f93-42a3-a41f-2fde2b930af2_COIL_2848fe87-5b31-4655-8611-3b2ae0619170__output_input",
+          "source": "CONTACT_f6b2616a-3f93-42a3-a41f-2fde2b930af2",
+          "target": "COIL_2848fe87-5b31-4655-8611-3b2ae0619170",
           "sourceHandle": "output",
           "targetHandle": "input"
         },
         {
-          "id": "e_PARALLEL_OPEN_ebfaa0eb-31c3-496a-afcd-a048ab50998a_CONTACT_a95e1c9a-f4e1-438d-a4a8-6602d9fe4bdf__output-down_input",
-          "source": "PARALLEL_OPEN_ebfaa0eb-31c3-496a-afcd-a048ab50998a",
-          "target": "CONTACT_a95e1c9a-f4e1-438d-a4a8-6602d9fe4bdf",
-          "sourceHandle": "output-down",
-          "targetHandle": "input"
-        },
-        {
-          "id": "e_CONTACT_a95e1c9a-f4e1-438d-a4a8-6602d9fe4bdf_CONTACT_602f7e6c-6939-4cdf-abe0-3254ffe8d449__output_input",
-          "source": "CONTACT_a95e1c9a-f4e1-438d-a4a8-6602d9fe4bdf",
-          "target": "CONTACT_602f7e6c-6939-4cdf-abe0-3254ffe8d449",
-          "sourceHandle": "output",
-          "targetHandle": "input"
-        },
-        {
-          "id": "e_PARALLEL_CLOSE_2c6b12ec-0793-43a9-bae7-bd5418836902_COIL_b4c70539-f718-4618-96ec-e9ab42f6cde8__output-right_input",
-          "source": "PARALLEL_CLOSE_2c6b12ec-0793-43a9-bae7-bd5418836902",
-          "target": "COIL_b4c70539-f718-4618-96ec-e9ab42f6cde8",
-          "sourceHandle": "output-right",
-          "targetHandle": "input"
-        },
-        {
-          "id": "e_COIL_b4c70539-f718-4618-96ec-e9ab42f6cde8_right-rail-rung_main_2897cec0-1504-43ae-8842-c3e5f168c058__output_right-rail",
-          "source": "COIL_b4c70539-f718-4618-96ec-e9ab42f6cde8",
-          "target": "right-rail-rung_main_2897cec0-1504-43ae-8842-c3e5f168c058",
+          "id": "e_COIL_2848fe87-5b31-4655-8611-3b2ae0619170_right-rail-rung_main_e1c7ca14-2b0d-40f1-8a7f-17961a4081f2__output_right-rail",
+          "source": "COIL_2848fe87-5b31-4655-8611-3b2ae0619170",
+          "target": "right-rail-rung_main_e1c7ca14-2b0d-40f1-8a7f-17961a4081f2",
           "sourceHandle": "output",
           "targetHandle": "right-rail"
-        },
-        {
-          "id": "e_CONTACT_602f7e6c-6939-4cdf-abe0-3254ffe8d449_CONTACT_228576f5-46f6-4725-bcc6-581c5ec040ba__output_input",
-          "source": "CONTACT_602f7e6c-6939-4cdf-abe0-3254ffe8d449",
-          "target": "CONTACT_228576f5-46f6-4725-bcc6-581c5ec040ba",
-          "sourceHandle": "output",
-          "targetHandle": "input"
-        },
-        {
-          "id": "e_CONTACT_228576f5-46f6-4725-bcc6-581c5ec040ba_PARALLEL_CLOSE_2c6b12ec-0793-43a9-bae7-bd5418836902__output_input-down",
-          "source": "CONTACT_228576f5-46f6-4725-bcc6-581c5ec040ba",
-          "target": "PARALLEL_CLOSE_2c6b12ec-0793-43a9-bae7-bd5418836902",
-          "sourceHandle": "output",
-          "targetHandle": "input-down"
         }
-      ],
-      "selectedNodes": [],
-      "handleBranches": []
+      ]
     },
     {
       "id": "rung_main_46c88b4d-7041-4c48-a570-41c38888aae8",

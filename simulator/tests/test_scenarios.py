@@ -363,7 +363,7 @@ async def stop_during_work(quick: bool) -> list[bool]:
 
 
 async def manual(quick: bool) -> list[bool]:
-    run = Run("manual", bottles=1)
+    run = Run("manual", bottles=2)  # the second one tests the door interlock
     f = run.plant.filler
     r: list[bool] = []
 
@@ -381,9 +381,21 @@ async def manual(quick: bool) -> list[bool]:
 
     await run.start()
     try:
-        await asyncio.sleep(2.0)  # start() already switched to Manual
+        await asyncio.sleep(2.0)  # start() already switched to Manual; heartbeat running a while
+        await run.press(am.CMD, 3, "Reset (a script before may have left Alm_CommLost latched)")
         await hold(am.MAN_C1, lambda: f.sensors().s2, 8, "bottle at the door (S2)")
         await hold(am.MAN_DOOR, lambda: f.pockets[0] is not None, 3, "bottle through the door")
+        first = f.pockets[0]
+        # INTERLOCK Entry_Load (change 2026-11-29): bottle 2 at the door, Door held 2 s -> stays outside
+        await hold(am.MAN_C1, lambda: f.sensors().s2, 8, "second bottle at the door (S2)")
+        await run.button(am.MAN_DOOR, True)
+        await asyncio.sleep(2.0)
+        await run.button(am.MAN_DOOR, False)
+        await asyncio.sleep(0.3)
+        doubles = [e for e in run.log.filter(source=Source.BOTTLE) if "two bottles in one pocket" in e.text]
+        r.append(check("Man_Door held with the entry pocket loaded: no second bottle",
+                       f.pockets[0] is first and f.sensors().s2 and not doubles,
+                       f"pocket 0 {f.pockets[0] and f.pockets[0].id}, S2 {f.sensors().s2}, {len(doubles)} double loads"))
         await jog_index()
         await jog_index()
         r.append(check("Man_C1 / Man_Door / Man_Index bring the bottle to S4", f.sensors().s4, f"pockets {f.pockets}"))
@@ -395,11 +407,17 @@ async def manual(quick: bool) -> list[bool]:
         await run.button(am.MAN_INDEX, True)  # interlock: the belt must not move while the valve is open
         await asyncio.sleep(2.0)
         await run.button(am.MAN_INDEX, False)
+        await asyncio.sleep(4.0)  # Man_Fill held 7 s in all: 100 ml/s would give ~700 ml without the interlock
         await run.button(am.MAN_FILL, False)
         await asyncio.sleep(0.3)
         r.append(check("Man_Fill fills the bottle at S4", level > 0, f"{level} ml after 1 s"))
         r.append(check("Man_Index blocked while the fill valve is open", f.shifts == shifts,
                        f"shifts {shifts} -> {f.shifts}"))
+        # INTERLOCK Fill_Reached (change 2026-11-29): the valve closes at the setpoint, no overflow
+        final = round(f.sensors().fill_level)
+        setpoint = f.fill_setpoint_ml
+        r.append(check("Man_Fill held 7 s stops at the setpoint", setpoint <= final <= setpoint + 30,
+                       f"{final} ml, setpoint {setpoint} ml"))
 
         await jog_index()  # bottle moves on to the cap station: S4 empty
         spills = len([e for e in run.log.filter(source=Source.SIM) if "spill" in e.text])

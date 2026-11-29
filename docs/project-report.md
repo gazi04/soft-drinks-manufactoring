@@ -531,7 +531,7 @@ The result looks clear at any refresh rate: bottles step along the belt, and the
 
 - Line Start, Stop and Reset are sent to all five PLCs.
 - Mode (Auto / Manual / Stop) is selected per machine.
-- Manual buttons (jog conveyor, open valve) are enabled only in Manual mode and work hold-to-run. The PLC still checks every manual command against its interlocks, and a jog watchdog ignores a button held longer than 10 s (for example after the HMI page was closed while pressing it) until all buttons are released.
+- Manual buttons (jog conveyor, open valve) are enabled only in Manual mode and work hold-to-run. The PLC still checks every manual command against its interlocks (filler, 2026-11-29: the door gives one pulse = one bottle per press and only into an empty entry pocket; the fill valve opens only with a bottle at S4 and only up to the fill setpoint), and a jog watchdog ignores a button held longer than 10 s (for example after the HMI page was closed while pressing it) until all buttons are released.
 - Setpoints and recipe values (fill level, mixing time, syrup ratio, temperature limits) are entered on the detail screens.
 
 ### 8.5 Design guideline
@@ -613,7 +613,6 @@ The line is built **one machine at a time, end to end**: paper design, PLC proje
 
 None of them stops the demo; each has a workaround in the demo script or is low risk.
 
-- **Filler Manual interlocks** (found 2026-11-04): `Man_Door` can drop a second bottle into a loaded entry pocket, `Man_Fill` has no upper limit (811 ml seen). Auto is not affected. Fix written, not applied: `docs/filler/ladder-roadmap.md` "Change: manual interlocks for door and fill".
 - **HMI I16:** about 1–2 % of FUXA's Modbus writes time out; the operator checks the header and presses again.
 - **HMI I18:** a downstream FAULT jams the machine upstream (the full sensor watches the second slot). Demo rule: Reset + Start at once. Fix options (simulator or ladder) are a design decision, `docs/hmi/roadmap.md`.
 - **HMI I19 / I20** (low risk): manual buttons visible while a PLC link is lost; a very short click on a toggle button can be lost.

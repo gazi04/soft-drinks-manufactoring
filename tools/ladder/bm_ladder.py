@@ -254,9 +254,11 @@ class Builder:
                 prev, prev_h = b["id"], "ENO"
                 x += 318
             rail = x - 318 + 338
-        elif kind == "ton":
+        elif kind in ("ton", "tp"):
             x += 189
             b, vs = self.block("TON", x, {"instance": out[1], "PT": out[2]})
+            if kind == "tp":
+                as_tp(b)
             nodes.append(b)
             var_nodes += vs
             edges.append(self.edge(prev, b["id"], prev_h, "IN"))
@@ -330,7 +332,7 @@ FUNCS = {
     "DIV": lambda a: tdiv(a["IN1"], a["IN2"]), "GE": lambda a: a["IN1"] >= a["IN2"], "LE": lambda a: a["IN1"] <= a["IN2"],
     "LT": lambda a: a["IN1"] < a["IN2"], "GT": lambda a: a["IN1"] > a["IN2"], "EQ": lambda a: a["IN1"] == a["IN2"],
     "LIMIT": lambda a: max(a["MN"], min(a["IN"], a["MX"])), "MOVE": lambda a: a["IN"],
-    "TO_DINT": lambda a: a["IN"], "TO_INT": lambda a: i16(a["IN"]), "XOR": lambda a: bool(a["IN1"]) != bool(a["IN2"]),
+    "TO_DINT": lambda a: a["IN"], "TO_TIME": lambda a: a["IN"], "TO_INT": lambda a: i16(a["IN"]), "XOR": lambda a: bool(a["IN1"]) != bool(a["IN2"]),
 }
 POWER_IN = {"TON": "IN", "TOF": "IN", "TP": "IN"}
 
@@ -450,7 +452,7 @@ class OfflinePlc:
                     if kind == "CTU":
                         inst = self.mem[d["variable"]["name"]]
                         cu = power(n["id"], {"CU"})
-                        if self.get(cv["R"]):
+                        if cv.get("R") and self.get(cv["R"]):  # R may be unconnected (filler)
                             inst["CV"] = 0
                         elif cu and not inst["CU"] and inst["CV"] < 32767:
                             inst["CV"] += 1
@@ -467,6 +469,14 @@ class OfflinePlc:
                         if kind == "TON":
                             inst["ET"] = min(inst["ET"] + self.scan_ms, pt) if p else 0
                             inst["Q"] = p and inst["ET"] >= pt
+                        elif kind == "TP":  # rising edge of IN starts a PT pulse; Q stays for PT whatever IN does
+                            if inst["Q"]:
+                                inst["ET"] = min(inst["ET"] + self.scan_ms, pt)
+                                inst["Q"] = inst["ET"] < pt
+                            elif p and not inst["IN"] and inst["ET"] == 0:
+                                inst["Q"], inst["ET"] = True, 0
+                            if not inst["Q"] and not p:
+                                inst["ET"] = 0  # pulse over and IN FALSE: ready for the next edge
                         else:
                             raise NotImplementedError(kind)
                         inst["IN"] = p
@@ -648,6 +658,14 @@ def _place(self, tmpl, x, y):
     return n
 
 
+def as_tp(b):
+    """Turn a TON block node into a TP (pulse timer): same pins IN / PT / Q / ET, only the type differs
+    (variant as the Editor writes it for the filler's Door_TP)."""
+    b["data"]["variant"] = {"name": "TP", "type": "function-block", "variables": b["data"]["variant"]["variables"],
+                            "documentation": "The pulse timer can be used to generate output pulses of a given time "
+                                             "duration.", "extensible": False}
+
+
 def rung(self, comment, branches, series=(), out=("coil", "X")):
     """(branch1 OR branch2 OR ...) AND series -> out. A branch is a list of contacts ("Name", "!Name", "^Name")."""
     branches = [list(b) for b in branches]
@@ -706,19 +724,24 @@ def rung(self, comment, branches, series=(), out=("coil", "X")):
             prev, prev_h = b["id"], "ENO"
             x += 318
         rail = x - 318 + 338
-    elif kind == "ton":
+    elif kind in ("ton", "tp"):
         x += 189
         b, vs = self.block("TON", x, {"instance": out[1], "PT": out[2]})
+        if kind == "tp":
+            as_tp(b)
         nodes.append(b)
         var_nodes += vs
         edges.append(self.edge(prev, b["id"], prev_h, "IN"))
         edges += self._var_edges(b, vs)
         prev, prev_h = b["id"], "Q"
-        x += 231
-        node = self._coil(out[3], out[4] if len(out) > 4 else "default", x)
-        nodes.append(node)
-        edges.append(self.edge(prev, node["id"], prev_h, "input"))
-        prev, prev_h, rail = node["id"], "output", x + 138
+        if len(out) > 3:
+            x += 231
+            node = self._coil(out[3], out[4] if len(out) > 4 else "default", x)
+            nodes.append(node)
+            edges.append(self.edge(prev, node["id"], prev_h, "input"))
+            prev, prev_h, rail = node["id"], "output", x + 138
+        else:
+            rail = x + 326
     else:
         raise ValueError(kind)
     self.shift(right, rail - right["position"]["x"], 0)

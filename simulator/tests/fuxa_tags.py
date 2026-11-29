@@ -94,9 +94,9 @@ TAGS: list[tuple[str, str, int, str, str]] = [
     ("CapTime", HOLDING, am.CAP_TIME, "Int16", "setpoint: capping duration, ms"),
     # manual buttons, written by the HMI (hold-to-run, Manual mode only)
     ("Man_C1", COIL, am.MAN_C1, "Bool", "manual: jog C1"),
-    ("Man_Door", COIL, am.MAN_DOOR, "Bool", "manual: open the entry door"),
+    ("Man_Door", COIL, am.MAN_DOOR, "Bool", "manual: entry door, one pulse (one bottle) per press, only into an empty entry pocket"),
     ("Man_Rinse", COIL, am.MAN_RINSE, "Bool", "manual: rinse valve"),
-    ("Man_Fill", COIL, am.MAN_FILL, "Bool", "manual: fill valve (only with a bottle at S4)"),
+    ("Man_Fill", COIL, am.MAN_FILL, "Bool", "manual: fill valve (only with a bottle at S4, up to FillSetpoint)"),
     ("Man_Cap", COIL, am.MAN_CAP, "Bool", "manual: capping head"),
     ("Man_Index", COIL, am.MAN_INDEX, "Bool", "manual: index belt (only with valves closed, cap stopped)"),
     # animation, written by the simulator, ignored by the PLC (bits picked on the shape)
