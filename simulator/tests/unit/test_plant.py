@@ -111,12 +111,16 @@ def test_writes_carry_wiring_values():
     assert w.heartbeat  # toggled after 1 s
 
 
-def test_s7_watches_c2_slot_1():
+def test_s7_watches_c2_slot_1_and_the_entry_slot():
+    """S7 = queue eye on slot 1 OR entry eye on slot 0 (Conveyor.full_sensor, HMI issue I18)."""
     plant = Plant()
-    plant.c2.slots[0] = Bottle(1)
     assert not plant.writes().s7
     plant.c2.slots[1] = Bottle(2)
-    assert plant.writes().s7
+    assert plant.writes().s7  # queue eye
+    plant.c2.slots[1], plant.c2.slots[0] = None, Bottle(1)
+    assert plant.writes().s7  # entry eye: a bottle standing at the entry (a running belt moves it on in 0.5 s)
+    plant.c2.slots[0], plant.c2.slots[2] = None, Bottle(3)
+    assert not plant.writes().s7  # slots 2-7 are not watched
 
 
 # --- Closed loop with the test controller ------------------------------------------

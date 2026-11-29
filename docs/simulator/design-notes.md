@@ -33,7 +33,10 @@ The entry pocket has no sensor. A bottle left there by an E-stop during INDEX wi
 A queue standing at the door does not move; the belt slides under it. When the front bottle is taken, the next one starts from rest and needs a full slot step (0.5 s). Without this, it could appear at the door at once and a correct 0.5 s door pulse admitted two bottles on a late tick.
 
 **Why does S7 watch C2 slot 1, not slot 0?**
-With only the cap busy, WORK lasts 1.5 s, shorter than the PLC's 2 s `Outfeed_Full` filter. With S7 on slot 0 the next bottle crashed onto the one standing at the entry. Slot 1 leaves one free slot as reserve. Proven by `test_s7_slot_choice_short_work_cycle`.
+With only the cap busy, WORK lasts 1.5 s, shorter than the PLC's 2 s `Outfeed_Full` filter. With S7 on slot 0 the next bottle crashed onto the one standing at the entry. Slot 1 leaves one free slot as reserve. Proven by `test_s7_slot_choice_short_work_cycle`. (The same holds for `C3_Full` and `C1_Full`.)
+
+**Why does every full sensor also have an entry eye on slot 0?** *(2026-11-29, HMI issue I18)*
+A FAULT, E-stop, comm loss or Manual stops the downstream machine's infeed belt at once. The bottle just put on it stays in slot 0, the queue eye on slot 1 never sees it, so the upstream machine put the next bottle onto it (labeler `Alm_PocketJam`, filler bottles off C2, blow moulder `Alm_HandlingJam`). So each full sensor is two photo-eyes wired in parallel: `Conveyor.full_sensor(queue_slot)` = slot 0 OR slot 1. On a running belt a bottle passes slot 0 within one slot step (0.5 s), far below the 2 s filter, so the entry eye only reports a belt that really stands; while the belt runs nothing changes. No timer and no motor state in the simulator: the PLC's own filter tells a passing bottle from a standing one, as on a real line. Limit: a standing C2 with a filler that is emptying (only the cap busy, WORK 1.5 s) can still let one bottle crash – the same timing as above, rare. Proven by `test_conveyor.py` (entry eye), `test_plant_labeler.py` / `test_plant_packer.py` / `test_plant_blowmoulder.py` (`*_issue_i18`) and live (`docs/hmi/roadmap.md` I18).
 
 ## Timing (`plant.py`)
 
@@ -150,7 +153,7 @@ After a PLC restart `ModeReq` is 0 (Stop) and Start is ignored. Without the mode
 | `TICK_S` / `SUBSTEP_S` | 0.1 s | scan 20 ms; wall-clock timers | `test_loop.py`, closed loop `dt` 98–102 ms |
 | `SLOW_TICK_S` | 0.3 s | – | jitter tests in `test_plant.py` |
 | `SLOT_STEP_S` | 0.5 s | door TP 0.5 s admits one bottle | `test_conveyor.py`, `gaps` |
-| `S7_SLOT` | C2 slot 1 | `Outfeed_Full` 2 s / 3 s filter | `labeler_stopped` (0 crashes) |
+| `S7_SLOT` | C2 slot 1 (+ entry eye on slot 0, I18) | `Outfeed_Full` 2 s / 3 s filter | `labeler_stopped` (0 crashes) |
 | `INDEX_PITCH_S` | 1.5 s | index jam 5 s | `index_jam` (alarm 5.0 s after INDEX) |
 | `CAM_WINDOW` / `STATION_WINDOW` | 15 % / 40 % | belt overrun after S8 | `test_filler.py`, closed loop |
 | `DOOR_PASS_S` | 0.3 s | door TP 0.5 s (two bottles need 0.6 s) | `test_filler.py`, 0 "two bottles" in all runs |
@@ -362,7 +365,7 @@ A preform does not cool outside the oven in the model (a held one would lose ~16
 Every output OFF except the exhaust, which vents (`plant.BLOWMOULDER_DEAD`). The exhaust is a normally-open valve (rule 3): without the PLC there is no air to keep it shut, so a bottle under pressure vents by itself. The other machines' "no answer = all OFF" would have kept the pressure in. Known limit: the mould opens on its valve's spring side; the real PLC holds a closed mould (rule 4), but a PLC that does not answer holds nothing.
 
 **Why does the backup test use a filler that stops taking, not a filler FAULT?**
-The filler stops C1 only on E-stop or FAULT, and `C1_Full` watches slot 1: a bottle put onto a standing C1 stays in slot 0, so `Outfeed_Full` never comes (HMI issue I18). The blow moulder's dead plate takes one more bottle, then the ejector stops halfway and the PLC raises `Alm_HandlingJam`; `test_plant_blowmoulder.py` documents that. The backup of rule 8 happens when the filler does not take bottles while C1 runs (Stop mode, a slow filler): the queue reaches slot 1, the oven loads nothing new, the bottle waits in the open mould.
+The filler stops C1 only on E-stop, FAULT, comm loss or in Manual. A bottle put onto a standing C1 stays in slot 0; until 2026-11-29 `C1_Full` watched slot 1 only, so `Outfeed_Full` never came and the ejector stopped halfway against the full dead plate (`Alm_HandlingJam`, HMI issue I18). Since then `C1_Full` has the entry eye on slot 0 too: 2 s after the bottle stands, the blow moulder is Blocked with its next bottle in the open mould (`test_plant_blowmoulder.py::test_a_filler_fault_blocks_the_blow_moulder_issue_i18`). The backup of rule 8 happens when the filler does not take bottles while C1 runs (Stop mode, a slow filler): the queue reaches slot 1, the oven loads nothing new, the bottle waits in the open mould.
 
 **Why does the blow moulder's link read two blocks for its outputs and decode signed words?**
 `LampPower` is an analog OUTPUT (`%QW0`), and OpenPLC puts `%QWn` at holding register n, below the `%MW` area: one more read per tick next to the coils 0–9. The simulator only reads it; it is not in `SIM_WRITE_REGISTERS`, so the one-writer guard raises before any write to HR 0 (the PLC would overwrite it anyway). Modbus registers are unsigned 16-bit, the PLC's INT is signed: `BlowPressure_Raw` is written with `to_register()` (a wire break, −2000, travels as 63536), and every status word is read with `from_register()` because `BlowPressure` and `OvenError` can be negative (the packer's status has no negative word, so its decoder skips that).
@@ -374,7 +377,7 @@ With the blow moulder the bottle supply does not exist (`plant.supply` is None):
 The recovery follows rule 9: after Reset + Start the PLC ejects whatever is in the mould (there is no reject, Q4). `mould_stuck` leaves an unblown preform there, `air_low` a half-blown bottle, `lamps_stuck_on` an overheated one; the simulator flags them on C1 as it should. `test_blowmoulder_scenarios.py` lists these expected warnings per scenario and fails on any other, and always on "mould opened under pressure".
 
 **Why `c1_backed_up` and not `c1_stopped`?**
-A C1 belt that stands keeps the bottle in slot 0, and `C1_Full` watches slot 1: the blow moulder never sees a full conveyor and jams (issue I18). A real backup happens when C1 runs and nobody takes: the scenario blocks the filler's door (`filler_door_blocked`), the queue reaches slot 1, the blow moulder is Blocked with its bottle in the open mould and warns after 2 min.
+A C1 belt that stands keeps the bottle in slot 0, which `C1_Full`'s entry eye sees (issue I18, fixed 2026-11-29); the scenario shows the other case. A real backup happens when C1 runs and nobody takes: the scenario blocks the filler's door (`filler_door_blocked`), the queue reaches slot 1, the blow moulder is Blocked with its bottle in the open mould and warns after 2 min.
 
 ## Syrup room in the plant (`plant.py`)
 

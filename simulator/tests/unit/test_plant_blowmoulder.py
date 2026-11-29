@@ -173,17 +173,18 @@ def plant_c1_queue(line: Line) -> int:
     return line.plant.c1.count
 
 
-def test_a_filler_fault_jams_the_blow_moulder_issue_i18():
-    """HMI issue I18 for the blow moulder: a filler FAULT stops C1 at once; C1_Full watches slot 1, so the bottle
-    put onto the standing belt stays in slot 0 and Outfeed_Full never comes. The dead plate takes one more bottle,
-    the next ejection is stopped halfway: Bottle_In_Mould stays, the real PLC raises Alm_HandlingJam."""
+def test_a_filler_fault_blocks_the_blow_moulder_issue_i18():
+    """HMI issue I18 for the blow moulder, fixed 2026-11-29: a filler FAULT stops C1 at once and the bottle put
+    onto the standing belt stays in slot 0. The entry eye of C1_Full sees it, Outfeed_Full comes 2 s later, so
+    the next bottle waits in the open mould (Blocked) instead of being ejected against a full dead plate
+    (before: the ejection stopped halfway, the real PLC raised Alm_HandlingJam)."""
     line = Line()
     line.filler_out = FillerOutputs()  # filler FAULT: every output OFF, C1 stands
     bm = line.plant.blowmoulder
     line.run(60.0)
-    assert line.plant.c1.slots[0] is not None and bm.dead_plate is not None and bm.bottle_in_mould
-    assert not line.bw.sensors.c1_full
-    assert any("ejector stopped: a bottle still stands on the dead plate" in w for w in line.warnings())
+    assert line.plant.c1.slots[0] is not None and bm.dead_plate is None and bm.bottle_in_mould
+    assert line.bw.sensors.c1_full and line.bm.outfeed_full
+    assert not any("ejector stopped" in w for w in line.warnings()), line.warnings()
 
 
 # --- HMI animation words (HMI B0) ---------------------------------------------------------------

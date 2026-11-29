@@ -96,6 +96,18 @@ class Conveyor:
         """Presence / full sensor on one slot (negative index allowed: -1 = exit)."""
         return self.slots[slot] is not None
 
+    def full_sensor(self, queue_slot: int) -> bool:
+        """The conveyor's full sensor (S7, C3_Full, C1_Full): two photo-eyes wired in parallel (OR).
+
+        Queue eye on `queue_slot` (1): a running belt whose queue has backed up to it is full, with slot 0
+        left as reserve for a bottle already on its way while the PLC's 2 s Outfeed_Full filter runs.
+        Entry eye on slot 0: a STANDING belt (the downstream machine in FAULT, E-stop, comm lost, Manual)
+        keeps the bottle just put on it in slot 0, where the queue eye never sees it (HMI issue I18). On a
+        running belt a bottle passes slot 0 within one slot step (0.5 s), far below the 2 s filter, so the
+        entry eye only reports a belt that really stands.
+        """
+        return self.occupied(0) or self.occupied(queue_slot)
+
     def slot_bits(self) -> int:
         """One bit per slot (bit 0 = entry), for the HMI animation word."""
         bits = 0

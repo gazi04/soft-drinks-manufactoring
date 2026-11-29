@@ -412,7 +412,7 @@ class Plant:
             s4=s.s4,
             s5=s.s5,
             s6=s.s6 or self._s6_seen,
-            s7=self.c2.occupied(config.S7_SLOT),
+            s7=self.c2.full_sensor(config.S7_SLOT),
             s8=s.s8 or self._s8_seen,
             product_available=self.filler_product_available,
             e_stop_ok=self.e_stop_ok,

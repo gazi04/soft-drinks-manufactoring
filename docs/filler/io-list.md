@@ -34,7 +34,7 @@ Source: OpenPLC v4 documentation (`%QX` max 8192 bits, then `%MX`; `%QW` max 102
 | S4 | BOOL | %MX0.2 | coil 8194 | Bottle at the fill station |
 | S5 | BOOL | %MX0.3 | coil 8195 | Bottle at the cap station |
 | S6 | BOOL | %MX0.4 | coil 8196 | Bottle discharged (counts finished bottles) |
-| S7 | BOOL | %MX0.5 | coil 8197 | C2 (output conveyor) full |
+| S7 | BOOL | %MX0.5 | coil 8197 | C2 (output conveyor) full: two photo-eyes in parallel, slot 1 (queue) OR slot 0 (a bottle standing at the entry, e.g. C2 stopped by a labeler FAULT) |
 | S8 | BOOL | %MX0.6 | coil 8198 | Index sensor: cam on the internal belt, ON once per station pitch (belt moved one station) |
 | FillLevel | INT (ml) | %MW12 | HR 1036 | Liquid level in the bottle at the fill position |
 

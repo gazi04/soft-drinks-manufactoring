@@ -169,7 +169,10 @@ async def main() -> None:
         return (progress.blowmoulder_count_start is not None
                 and progress.blowmoulder_count_end - progress.blowmoulder_count_start >= N)
 
+    first_tick = asyncio.Event()  # C7: the simulator has written the animation words once
+
     def on_tick(stats: loop.LoopStats) -> None:
+        first_tick.set()
         recorder(stats)
         progress.blowmoulder_count_start = stats.blowmoulder_count_start
         progress.blowmoulder_count_end = stats.blowmoulder_count_end
@@ -183,6 +186,7 @@ async def main() -> None:
 
     async def watch_animation() -> None:
         reader = await connect(config.BLOWMOULDER_PORT)
+        await first_tick.wait()  # before the loop's first write the words still hold the LAST run's plant
         while not loop_done.is_set():
             result = await reader.read_holding_registers(bm.ANIM_START, count=bm.ANIM_COUNT)
             if not result.isError():

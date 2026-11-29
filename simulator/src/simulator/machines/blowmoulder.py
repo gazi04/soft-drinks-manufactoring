@@ -13,7 +13,7 @@ Part 1 (stage 1): the OVEN STATION. Part 2 (stage 2): the MOULD STATION and the 
       BlowPressure_Raw (transducer, counts)
           │ Ejector
           ▼
-    DEAD PLATE (one bottle) ──► C1 slot 0 (Bottle_Ejected pulse) ──► ... C1_Full = slot 1 (the filler drives C1)
+    DEAD PLATE (one bottle) ──► C1 slot 0 (Bottle_Ejected pulse) ──► ... C1_Full = slot 1 or slot 0 (the filler drives C1)
 
     Blowmoulder.step() order:
         1. chute: while HopperFeed is ON the elevator brings the next preform; it drops onto the
@@ -128,7 +128,7 @@ class BlowmoulderSensors:
     bottle_ejected: bool  # pulse per bottle onto C1
     hopper_empty: bool
     preform_low: bool
-    c1_full: bool  # C1 slot C1_FULL_SLOT
+    c1_full: bool  # C1 slot C1_FULL_SLOT (queue eye) or slot 0 (entry eye, a standing belt)
     oven_temp: int  # 0.1 degC
     blow_pressure_raw: int  # transducer counts, signed
 
@@ -568,7 +568,7 @@ class Blowmoulder:
 
     @property
     def c1_full(self) -> bool:
-        return self.c1.occupied(config.C1_FULL_SLOT)
+        return self.c1.full_sensor(config.C1_FULL_SLOT)
 
     @property
     def blow_pressure_raw(self) -> int:

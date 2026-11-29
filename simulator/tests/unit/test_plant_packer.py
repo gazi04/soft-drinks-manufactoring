@@ -277,6 +277,22 @@ def test_packer_plc_not_answering_stops_c3_and_the_oven():
     assert plant.packer.oven.temp_c < config.ROOM_C + 0.1 and not line.pw.sensors.airflow_ok
 
 
+def test_c3_standing_blocks_the_labeler_without_a_jam_issue_i18():
+    """HMI issue I18, fixed 2026-11-29: the packer stops C3 (its PLC stops answering, as in FAULT) while the
+    labeler runs. The bottle pushed onto the standing belt stays in slot 0; C3_Full's entry eye sees it, the
+    labeler waits with the next bottle in its pocket (Blocked) instead of pushing it onto the first
+    (before: the pusher stalled, the real PLC raised Alm_PocketJam). C2 then fills and blocks the filler."""
+    line = Line()
+    line.run(90)  # line running
+    line.run(150, packer_answers=False)  # C3 stands
+    plant = line.plant
+    bad = [w for w in line.warnings() if "fell off" in w or "crash" in w or "jam" in w or "stalled" in w]
+    assert not bad, bad
+    assert line.lw.sensors.c3_full and line.labeler.outfeed_full and line.labeler.step == WAIT_OUTFEED
+    assert not plant.labeler.lost
+    assert line.filler.outfeed_full  # the blockage travels up: C2 full in front of the blocked labeler
+
+
 # --- Late ticks: the counted pulses ----------------------------------------------------------
 # The labeler's own late-tick weakness (found here, not a packer matter): ticks of 0.2-0.29 s can give a
 # label 170-180 mm long (broken), and the packer then reports that bottle in its pack.

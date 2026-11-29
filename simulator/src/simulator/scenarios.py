@@ -536,7 +536,7 @@ _ALL: tuple[Scenario, ...] = (
         Step(alarm("Alm_HandlingJam")),
         Step(2, _c("ejector_stuck", False), RESET_START_BLOWMOULDER + "; restart at EJECT"),
     ), target="blowmoulder"),
-    # Not "C1 stopped": a standing C1 keeps the bottle in slot 0 and C1_Full (slot 1) never comes (HMI issue I18).
+    # Not "C1 stopped": that shows a standing belt (the entry eye of C1_Full, HMI issue I18 fixed 2026-11-29).
     # Here C1 runs and the filler takes nothing, so the queue backs up to slot 1, as on a real line.
     Scenario("c1_backed_up", "filler takes no bottles (door blocked): C1 fills, Blocked with a bottle in the open "
              "mould, Alm_OutfeedBlocked 2 min later, no FAULT, continues by itself", (

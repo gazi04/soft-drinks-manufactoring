@@ -119,6 +119,34 @@ def test_full_sensor_flickers_while_flowing_and_stays_on_when_full():
     assert all(history[-30:])  # labeler stopped: queue back to the sensor, ON for the last 3 s
 
 
+def test_entry_eye_sees_a_bottle_on_a_standing_belt_issue_i18():
+    """The downstream machine stops the belt (FAULT, E-stop): the bottle just put on it stays in slot 0.
+    The queue eye (slot 1) never sees it; the entry eye does, for as long as the belt stands."""
+    c2 = Conveyor("C2")
+    c2.put_at_entry(BottleFactory().new())
+    history = []
+    for _ in range(30):  # 3 s, belt standing
+        c2.step(False, TICK)
+        history.append(c2.full_sensor(1))
+    assert all(history) and not c2.occupied(1)
+
+
+def test_full_sensor_with_the_entry_eye_still_flickers_while_flowing():
+    """While the belt runs, a bottle passes slot 0 in one slot step (0.5 s): the entry eye adds short pulses
+    only, below the PLC's 2 s Outfeed_Full filter, so a running line is never reported full too early."""
+    c2 = Conveyor("C2")
+    factory = BottleFactory()
+    history = []
+    for tick in range(300):  # 30 s, a new bottle every 2 s, the consumer takes every bottle
+        if tick % 20 == 0:
+            c2.put_at_entry(factory.new())
+        c2.take_at_exit()
+        c2.step(True, TICK)
+        history.append(c2.full_sensor(1))
+    assert sum(1 for a, b in zip(history, history[1:]) if b and not a) >= 10
+    assert max_run(history, True) <= round(0.5 / TICK) * 2  # pulses of the entry eye + queue eye, far below 2 s
+
+
 def max_run(values: list[bool], wanted: bool) -> int:
     longest = current = 0
     for value in values:

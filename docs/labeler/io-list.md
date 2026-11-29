@@ -24,7 +24,7 @@ Descriptive names (decision 2026-11-15), not line-wide numbers like the filler's
 | Bottle_In_Pocket | BOOL | %MX0.1 | coil 8193 | Bottle in the station pocket (on the turntable) |
 | Bell_Down | BOOL | %MX0.2 | coil 8194 | Centering bell down (bottle clamped); "bell up" = `NOT Bell_Down` (one sensor, decision 2026-11-15) |
 | Label_Present | BOOL | %MX0.3 | coil 8195 | Label on the bottle in the pocket; used only on a restart, so a labelled bottle is not labelled twice (`state-diagram.md` rule 7) |
-| C3_Full | BOOL | %MX0.4 | coil 8196 | C3 (outfeed conveyor to the packer) full |
+| C3_Full | BOOL | %MX0.4 | coil 8196 | C3 (outfeed conveyor to the packer) full: two photo-eyes in parallel, slot 1 (queue) OR slot 0 (a bottle standing at the entry) |
 | Roll_Empty | BOOL | %MX0.5 | coil 8197 | Label roll empty (end of the web) |
 | Label_Mark | BOOL | %MX0.6 | coil 8198 | Registration mark on the label web: one label length fed → cut here |
 | Spin_Pulse | BOOL | %MX0.7 | coil 8199 | One pulse per turn of the turntable (cam) |

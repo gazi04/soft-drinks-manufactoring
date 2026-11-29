@@ -26,9 +26,11 @@ SLOW_TICK_S = 0.3  # a tick longer than this is logged as a SIM warning: the PLC
 # --- Conveyors C1, C2 -------------------------------------------------------------
 CONVEYOR_SLOTS = 8  # bottle places per conveyor (also the HMI animation slots)
 SLOT_STEP_S = 0.5  # time a bottle needs to move one slot while the motor runs
-S7_SLOT = 1  # C2 slot watched by S7 (C2 full). Not slot 0: when the queue stands at slot 1,
+S7_SLOT = 1  # C2 slot watched by S7's queue eye (C2 full). Not slot 0: when the queue stands at slot 1,
 #             slot 0 still has room for the one bottle that may already be on its way while
-#             the PLC's 2 s Outfeed_Full filter runs (a 1.5 s WORK is shorter than 2 s)
+#             the PLC's 2 s Outfeed_Full filter runs (a 1.5 s WORK is shorter than 2 s).
+#             Every full sensor also has an entry eye on slot 0 for a standing belt
+#             (Conveyor.full_sensor, HMI issue I18)
 
 # --- Filler: internal index belt --------------------------------------------------
 INDEX_PITCH_S = 1.5  # time for one station pitch; must be well below the 5 s index jam alarm
@@ -137,7 +139,7 @@ DISCHARGE_S = 0.5  # pusher: pocket -> C3 entry; OutTimeout 3 s
 BROKEN_LABEL_SHARE = 0.9  # audit: a bottle leaving with less than 90 % of a label has a broken label
 
 # --- Conveyor C3 and the packer stand-in -----------------------------------------------------------------
-C3_FULL_SLOT = 1  # C3 slot watched by C3_Full, same reason as S7_SLOT (2 s Outfeed_Full filter)
+C3_FULL_SLOT = 1  # C3 slot watched by C3_Full's queue eye (+ the entry eye on slot 0), same reason as S7_SLOT (2 s Outfeed_Full filter)
 PACKER_TAKE_S = 2.0  # the packer stand-in takes one bottle from the end of C3 every 2 s (the labeler needs ~6 s)
 
 # --- Packer: collation (PLC: PackSize 6, PushTimeout 3 s; the gate is HELD open, not a pulse) -----------
@@ -238,4 +240,4 @@ BLOW_MIN_C = 95.0  # audit: colder at the hand-over = blown cold (PLC window 100
 OVERHEAT_C = 120.0  # audit: hotter at any time = overheated (crystallised); the PLC faults at OvenMax 130 degC
 BOTTLE_EJECTED_S = 0.2  # Bottle_Ejected ON while the bottle drops onto C1: 2 ticks, one per bottle (>= 5 s apart)
 WIRE_BREAK_RAW = -2000  # transducer counts with a cut wire (live zero lost); the PLC's RawMin is -1000
-C1_FULL_SLOT = 1  # C1 slot watched by C1_Full, same reason as S7_SLOT / C3_FULL_SLOT (2 s Outfeed_Full filter)
+C1_FULL_SLOT = 1  # C1 slot watched by C1_Full's queue eye (+ the entry eye on slot 0), same reason as S7_SLOT / C3_FULL_SLOT (2 s Outfeed_Full filter)

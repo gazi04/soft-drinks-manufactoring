@@ -34,7 +34,7 @@ Same byte group as the other machines for the same job (`%MX0` + `%MX4` sensors,
 | Bottle_Ejected | BOOL | %MX4.1 | coil 8225 | Eye at the entry of C1: one pulse per bottle put onto C1 (`BottleCount` counts the rising edge) |
 | Hopper_Empty | BOOL | %MX4.2 | coil 8226 | No preforms left in the hopper |
 | Preform_Low | BOOL | %MX4.3 | coil 8227 | Hopper low: refill soon – warning in FUXA only (as `Roll_Low` / `Film_Low`) |
-| C1_Full | BOOL | %MX4.4 | coil 8228 | **S1**: C1 full sensor, on the filler's infeed conveyor, wired to this PLC (report 5.3); filtered into `Outfeed_Full` |
+| C1_Full | BOOL | %MX4.4 | coil 8228 | **S1**: C1 full sensor, on the filler's infeed conveyor, wired to this PLC (report 5.3); two photo-eyes in parallel, slot 1 (queue) OR slot 0 (a bottle standing at the entry); filtered into `Outfeed_Full` |
 | – | BOOL | %MX4.5–4.7 | coils 8229–8231 | Spare |
 
 The filler drives C1's motor; the blow moulder only reads S1.

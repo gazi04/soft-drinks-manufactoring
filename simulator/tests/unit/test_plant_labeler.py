@@ -8,6 +8,7 @@ OpenPLC program sets the outputs and this class is not used.
 Like the real loop, both controllers see the sensors of the previous tick.
 """
 
+from test_plant import WAIT_OUTFEED as FILLER_WAIT_OUTFEED
 from test_plant import TestController
 
 from simulator import config
@@ -243,6 +244,18 @@ def test_labeler_plc_not_answering_stops_c2():
     assert line.plant.labeler.discharged == 0 and line.plant.labeler.web.marks == 0
     assert line.plant.c2.count > 0  # bottles stand on C2: its motor belongs to the silent PLC
     assert line.plant.labeler.tank.temp_c < config.ROOM_C + 0.1  # no heater either
+
+
+def test_c2_standing_blocks_the_filler_without_a_crash_issue_i18():
+    """HMI issue I18, fixed 2026-11-29: the labeler stops C2 (here its PLC stops answering, as in FAULT) while
+    the filler runs. The bottle the filler puts on the standing belt stays in slot 0; S7's entry eye sees it,
+    the filler goes Blocked instead of pushing the next bottle onto it (before: "fell off" on C2)."""
+    line = Line()
+    line.run(60)  # line running
+    line.run(120, labeler_answers=False)  # C2 stands
+    crashes = [w for w in line.warnings() if "fell off" in w or "crash" in w]
+    assert not crashes, crashes
+    assert line.w.s7 and line.filler.outfeed_full and line.filler.step == FILLER_WAIT_OUTFEED
 
 
 def test_late_ticks_keep_the_pulse_edges():

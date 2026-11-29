@@ -254,7 +254,7 @@ class LabelerSensors:
     bottle_in_pocket: bool
     bell_down: bool
     label_present: bool  # label on the bottle in the pocket
-    c3_full: bool  # C3 slot C3_FULL_SLOT
+    c3_full: bool  # C3 slot C3_FULL_SLOT (queue eye) or slot 0 (entry eye, a standing belt)
     roll_empty: bool
     label_mark: bool  # short pulse
     spin_pulse: bool  # short pulse
@@ -403,7 +403,7 @@ class Labeler:
             bottle_in_pocket=self.pocket is not None,
             bell_down=self.bell_down,
             label_present=self.pocket is not None and self.pocket.label_mm > _EPSILON,
-            c3_full=self.c3.occupied(config.C3_FULL_SLOT),
+            c3_full=self.c3.full_sensor(config.C3_FULL_SLOT),
             roll_empty=self.web.roll_empty,
             label_mark=self.web.label_mark,
             spin_pulse=self._spin_timer > _EPSILON,
