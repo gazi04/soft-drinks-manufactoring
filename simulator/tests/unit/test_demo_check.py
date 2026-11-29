@@ -12,10 +12,11 @@ def test_five_runtimes_with_their_ports():
     assert "row 2: Packer" in demo_check.RUNTIMES[3].hmi
 
 
-def test_every_plc_but_the_blow_moulder_has_a_fuxa_device():
-    without = [rt.label for rt in demo_check.RUNTIMES if not rt.fuxa]
-    assert without == ["blowmoulder"]  # until its HMI (part C): operated with hmi.py
-    assert "hmi.py --blowmoulder" in demo_check.RUNTIMES[-1].hmi
+def test_every_plc_is_operated_from_its_fuxa_header():
+    # since HMI B7 every PLC has a FUXA device; D4 asks FUXA for each one's connection status tag
+    assert all("FUXA header" in rt.hmi for rt in demo_check.RUNTIMES)
+    assert "row 2: Moulder" in demo_check.RUNTIMES[-1].hmi
+    assert [demo_check.status_tag(rt.label) for rt in demo_check.RUNTIMES][-1] == "t_blowmoulder_connection_status"
 
 
 def test_d6_names_the_start_option_behind_the_free_plcs():

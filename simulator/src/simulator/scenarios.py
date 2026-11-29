@@ -463,7 +463,9 @@ _ALL: tuple[Scenario, ...] = (
              (
         Step(plc_running(), _c("load_preforms", 2)),  # two preforms left
         Step(alarm("Alm_NoPreforms")),
-        Step(5, _c("load_preforms", config.HOPPER_PREFORMS), "hopper refilled: the blow moulder continues by itself"),
+        # 15 s, not 5: Starved needs StarvedDelay 2 s AND the mould waiting, which comes ~6 s after Alm_NoPreforms
+        # (the mould finishes the last bottle first); with 5 s Starved showed only 0.4 s on the HMI (B4 live 2026-11-28)
+        Step(15, _c("load_preforms", config.HOPPER_PREFORMS), "hopper refilled: the blow moulder continues by itself"),
     ), target="blowmoulder"),
     Scenario("preform_stuck", "preform sticks in the loader: no Preform_In_Oven, Alm_HandlingJam 3 s after LOAD, FAULT",
              (

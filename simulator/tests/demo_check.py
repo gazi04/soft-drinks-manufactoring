@@ -10,10 +10,9 @@ blow moulder):
        re-creation resets /workdir/plugins.conf (container layer, not a volume): the program
        still runs from the build volume, but modbus_slave is off until the next upload
     D3 per runtime: the PLC program answers on Modbus
-    D4 FUXA is up and connected to each PLC that has a FUXA device (one line per PLC, connection
-       status 5; filler, syrup room and labeler since HMI L7, the packer since HMI P7; a PLC without
-       a FUXA device, fuxa=False, gets a note: the blow moulder until its HMI, part C). One link at 0 = that PLC is down (D3); all at 0 can also be FUXA's
-       missing Modbus plugin
+    D4 FUXA is up and connected to every PLC (one line per PLC, connection status 5; filler, syrup room
+       and labeler since HMI L7, the packer since HMI P7, the blow moulder since HMI B7). One link at 0 =
+       that PLC is down (D3); all at 0 can also be FUXA's missing Modbus plugin
     D5 FUXA has the current screens (live project = docs/hmi/fuxa-project.json)
     D6 per PLC: one simulator writes its sensors (plant lock held) - WARN if none, naming the start option that
        leaves those PLCs out (--no-blowmoulder, --no-packer, --no-labeler, --filler-only)
@@ -57,12 +56,11 @@ class Runtime:
     """One OpenPLC runtime container and what D7 needs to read its status."""
 
     def __init__(self, service: str, label: str, editor_ip: str, project: str, port: int,
-                 amap: ModuleType, steps: dict, states: dict, alarms: tuple, hmi: str, fuxa: bool = True):
+                 amap: ModuleType, steps: dict, states: dict, alarms: tuple, hmi: str):
         self.service, self.label, self.editor_ip = service, label, editor_ip
         self.project, self.port = project, port
         self.amap, self.steps, self.states, self.alarms = amap, steps, states, alarms
         self.hmi = hmi  # where the operator presses Auto / Reset / Start for this PLC
-        self.fuxa = fuxa  # FUXA has a Modbus device for this PLC (D4); False for a machine without HMI yet
 
 
 RUNTIMES = [
@@ -79,7 +77,7 @@ RUNTIMES = [
             "the FUXA header (row 2: Packer, e.g. on the Packer screen)"),
     Runtime("plc-blowmolder", "blowmoulder", "127.0.0.5", "plcs/blowmoulder", config.BLOWMOULDER_PORT,
             bm, BLOWMOULDER_STEP_NAMES, BLOWMOULDER_STATE_NAMES, BLOWMOULDER_ALARM_NAMES,
-            "`uv run python tests/hmi.py --blowmoulder auto reset start`", fuxa=False),
+            "the FUXA header (row 2: Moulder, e.g. on the Blow moulder screen)"),
 ]
 SERVICES = {"fuxa", *(rt.service for rt in RUNTIMES)}
 COLOURS = {"PASS": "\033[32m", "WARN": "\033[33m", "FAIL": "\033[31m"}
@@ -156,19 +154,15 @@ def d3_plc(rt: Runtime) -> ModbusTcpClient | None:
 
 
 def d4_fuxa() -> bool:
-    """One line per PLC device (only the PLCs FUXA has a device for). True when FUXA answers (then D5 runs)."""
-    with_device = [rt for rt in RUNTIMES if rt.fuxa]
-    for rt in RUNTIMES:
-        if not rt.fuxa:  # explained, not counted
-            print(f"      D4 FUXA -> {rt.label} PLC: no FUXA device before its HMI (part C); operate it with {rt.hmi}")
-    ids = [status_tag(rt.label) for rt in with_device]
+    """One line per PLC device (every PLC has one since HMI B7). True when FUXA answers (then D5 runs)."""
+    ids = [status_tag(rt.label) for rt in RUNTIMES]
     try:
         values = {v["id"]: v.get("value") for v in get_json(f"/api/getTagValue?ids={urllib.parse.quote(json.dumps(ids))}")}
     except OSError:
         report("FAIL", "D4 FUXA", f"FUXA does not answer on {FUXA} – `docker compose up -d fuxa`")
         return False
     all_down = not any(values.get(i) == 5 for i in ids)
-    for rt, tag in zip(with_device, ids):
+    for rt, tag in zip(RUNTIMES, ids):
         name, value = f"D4 FUXA -> {rt.label} PLC", values.get(tag)
         if value == 5:
             report("PASS", name, "connected")
