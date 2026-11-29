@@ -2,3 +2,6 @@ plcs/*/build
 
 # FUXA live appdata (SQLite DBs written while FUXA runs, owned by root); the project is versioned as docs/hmi/fuxa-project.json
 /hmi/
+
+# Python bytecode caches (tools/ladder scripts; simulator/ has its own .gitignore)
+__pycache__/
