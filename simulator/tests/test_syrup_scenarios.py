@@ -7,7 +7,8 @@ steps / alarms / states as the loop saw them, with their simulation times, and t
 
     S1 low_syrup           Starved (State 2) + Alm_LowSyrup, never FAULT; the refill alone restarts the batch
     S2 cooling_failure     Alm_CoolTimeout 60 +/- 5 s after COOL began, FAULT; Reset + Start resumes at MIX
-    S3 over_pressure       Alm_OverPressure at 6 bar, FAULT; after repair + vent Reset + Start finishes the batch
+    S3 over_pressure       CO2 valve stuck from DOSE_WATER: Alm_OverPressure at 6 bar in the same batch (no TRANSFER
+                           before the FAULT, whatever CarbTime), FAULT; after repair + vent Reset + Start finishes the batch
     S4 pump_failure        Alm_DoseTimeout 60 +/- 5 s after DOSE_WATER began; resume continues the dose
     S5 level_sensor_stuck  Alm_Overflow from the MixHighHigh switch before DoseTimeout; no brim spill
     S6 buffer_full         WAIT_BUFFER (State 3 Blocked); TRANSFER by itself once product is used
@@ -236,8 +237,12 @@ async def s_over_pressure(run: Run) -> list[bool]:
     await run.until(run.alarm_on("Alm_OverPressure"), 300, "Alm_OverPressure")
     at_alarm = run.pressure_at_alarm["Alm_OverPressure"]
     await run.until(lambda: run.status.step == FAULT, 5, "FAULT")
+    before = run.steps[:run.steps.index(FAULT)]  # steps from the start until the FAULT
     await finish_batch(run)
     return [
+        check("S3 FAULT in the batch the valve stuck in", TRANSFER not in before,
+              f"steps before FAULT {[SYRUP_STEP_NAMES.get(s, s) for s in before]} (a TRANSFER first = the PLC finished "
+              f"CARBONATE before 6 bar and vented the tank: the alarm came a batch late)"),
         check("S3 over-pressure", 6.0 <= at_alarm < config.PRESS_RELIEF_BAR and run.max_pressure >= 6.0,
               f"alarm at {at_alarm:.2f} bar, maximum {run.max_pressure:.2f} bar (PressMax 6.00, relief 8)"),
         check("S3 batch completed", run.batches == 1, f"BatchCount +{run.batches}, steps after Reset "

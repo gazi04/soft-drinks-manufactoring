@@ -449,6 +449,9 @@ The PLC's Reset only works when the cause is gone. After a stuck CO2 valve the h
 
 **Ledger with hand actions.** `fill_buffer`, `drain_syrup` and `drain_mix_tank` change the volumes outside the pumps, so they go into `manual_l` (net litres in minus out) and the conservation formula is `syrup + mix + buffer + spilled = start + water_in + delivered - drawn + manual`.
 
+**Why does `over_pressure` stick the CO2 valve at DOSE_WATER, not in CARBONATE?** *(2026-11-29)*
+In CARBONATE it is a race the scenario cannot always win: `Carb_Timer` runs as soon as the pressure is above `PressSetpoint`, and a stuck valve needs about 6.4 s from 3.5 to 6.0 bar. With `CarbTime` 5 s (the HMI minimum) the PLC ended CARBONATE at 5.5 bar, TRANSFER vented the tank, and the alarm came a batch late or never (an empty tank vents itself: 2.5 bar balance with the valve stuck). In dosing the agitator is off, the liquid takes little CO2 up, 6.00 bar comes 12.3 s after the valve sticks; the earliest TRANSFER of any legal batch is 26 s away (100 L water, 10 L syrup, `MixTime` 5 s, cooling ≥ 9 s, `CarbTime` 5 s). The operator sees the CO2 lamp off and the pressure climbing anyway: a stuck valve. Live 2026-11-29: the old scenario with `CarbTime` 5 s gave no alarm in 300 s, the new one FAULT 12.3 s into DOSE_WATER with 5 s and with 10 s.
+
 **Why does a scenario have a `target`?**
 Its conditions (`in_step`, `alarm`, `in_state`, `plc_running`) look at one PLC's status. A syrup scenario must see the syrup PLC's step numbers and alarms, not the filler's. `SyrupStatus` and `PlcStatus` both have `.step`, `.state` and `.alarms`, so the same condition functions work; the runner just hands over the right status. A scenario checks at definition time that a filler scenario uses no syrup command. A syrup command on a plant without syrup room (`--filler-only`) is ignored with a SIM warning instead of crashing the tick.
 

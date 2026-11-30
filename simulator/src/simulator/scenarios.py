@@ -307,12 +307,17 @@ _ALL: tuple[Scenario, ...] = (
         Step(alarm("Alm_CoolTimeout")),
         Step(2, _c("chiller_failed", False), RESET_START + "; the batch resumes at MIX"),
     ), target="syrup"),
-    Scenario("over_pressure", "CO2 valve stuck open in CARBONATE: Alm_OverPressure, FAULT", (
+    # The valve sticks when the tank starts to fill, not in CARBONATE: there Carb_Timer runs as soon as the
+    # pressure is above PressSetpoint, and with a short CarbTime (HMI min 5 s) the PLC ends CARBONATE before
+    # 6 bar; TRANSFER vents the tank and the alarm came a batch late or not at all (2026-11-29). In dosing
+    # (no agitator) 6 bar comes 12.3 s after the valve sticks, the earliest TRANSFER of any legal batch >= 26 s.
+    Scenario("over_pressure", "CO2 valve stuck open while the tank fills: the pressure climbs although the PLC "
+             "asks for no gas, Alm_OverPressure at 6 bar, FAULT", (
         Step(plc_running()),
-        Step(in_step(S_CARBONATE), _c("co2_valve_stuck", True)),
+        Step(in_step(S_DOSE_WATER), _c("co2_valve_stuck", True)),
         Step(alarm("Alm_OverPressure")),
         Step(2, _c("co2_valve_stuck", False)),
-        Step(0, _c("vent_tank", True), RESET_START + "; valve repaired and tank vented"),
+        Step(0, _c("vent_tank", True), RESET_START + "; valve repaired and tank vented, the dose continues"),
     ), target="syrup"),
     Scenario("pump_failure", "water pump dead in DOSE_WATER: Alm_DoseTimeout after 60 s, FAULT", (
         Step(plc_running()),
