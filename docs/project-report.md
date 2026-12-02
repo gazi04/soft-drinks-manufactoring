@@ -609,13 +609,14 @@ The line is built **one machine at a time, end to end**: paper design, PLC proje
 7. **Line overview and integration tests** (done): full line run, starved and blocked situations (e.g. the filler-stop scenario in section 5.5), E-stop, communication loss (simulator stopped), fault injection. The Line view shows all five machines; `demo_check.py` checks all five PLCs and FUXA's link to each; the five-machine demo script (`docs/hmi/demo-script.md`) was rehearsed 2026-11-28 with FUXA as the only operator (20/20).
 8. **Documentation and presentation** (open): this report brought up to date 2026-11-29; the presentation is still to be made, and the screenshots per screen (`docs/hmi/screenshots/`, HMI stage 7.3) are not taken yet.
 
-### Open points (2026-11-29)
+### Open points (2026-12-01)
 
-None of them stops the demo; each has a workaround in the demo script or is low risk.
+No technical point is open. The four listed on 2026-11-29 were fixed at their cause on 2026-12-01, without a PLC change:
 
-- **HMI I16:** about 1–2 % of FUXA's Modbus writes time out; the operator checks the header and presses again.
-- **HMI I19 / I20** (low risk): manual buttons visible while a PLC link is lost; a very short click on a toggle button can be lost.
-- **Labeler test line:** ticks of 0.2–0.29 s give short labels in the simulator's labeler test controller (`docs/simulator/roadmap.md`); normal 0.1 s ticks are not affected.
+- **HMI I16** (1–2 % of FUXA's writes timed out): FUXA wrote while its poll was still on the wire, and the OpenPLC Modbus server answers only the first of two requests that arrive together. FUXA's per-device lock (`socketReuse: "ReuseSerial"`) now lets only one request per PLC through at a time: 10/300 failed writes before, 0/300 after (live check H15).
+- **HMI I19** (manual buttons visible while a PLC link is lost): the buttons start hidden and hide on FUXA's connection status; the screen says "No PLC link – manual buttons off".
+- **HMI I20** (a very short click on a toggle button lost): the three edge-triggered buttons (Door, Bell, Mould) run a FUXA client script that writes a 300 ms pulse, so the PLC always sees the rising edge.
+- **Labeler test line** (short labels with ticks of 0.2–0.29 s): not the test controller; the web ran on past the registration mark until the next tick and that run-on was missing from the next label. The simulator's feed drive now stops at the mark by itself (a registration stop, as on a real servo-fed labeler), so every label is 210 mm whatever the tick; the 40 mm roll tail that only hid the run-on was removed.
 
 ### Risks and fallbacks
 

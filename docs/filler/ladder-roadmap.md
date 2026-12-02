@@ -193,7 +193,7 @@ An **interlock** is a condition in the PLC that blocks a command when carrying i
   rung 50  Req_Door   := Door_TP.Q          (the hold-to-run Manual branch is removed)
   ```
   `P(Man_Door)` is a rising-edge contact: holding the button longer lets no more bottles through. The TP keeps its 0.5 s pulse although IN drops one scan later (Auto relies on the same). `S8_Edge` (rung 17) has no mode contact, so jogging the belt in Manual (`Man_Index`) resets `Entry_Load` and frees the door again.
-- **Operator sees:** Door = one bottle per press; a second press before the belt has indexed does nothing (the Entry pocket on the Filler screen shows *loaded*). A tap shorter than one scan can be lost (HMI issue I20).
+- **Operator sees:** Door = one bottle per press; a second press before the belt has indexed does nothing (the Entry pocket on the Filler screen shows *loaded*). A tap shorter than one scan used to be lost (HMI issue I20, fixed 2026-12-01: the Door button now sends a 300 ms pulse from a FUXA client script).
 
 ### Finding 2 – Fill: manual fill overflows the bottle
 - **Seen:** `Bottle 7 filled to 811 ml` – Fill held too long (setpoint 500 ml).

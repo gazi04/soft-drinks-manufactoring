@@ -159,7 +159,7 @@ New internal BOOLs (no address): `Clamp_Edge`, `Man_Bell_Down`, `Man_Spin_Any`. 
 - No `NOT Jog_Block` in the bell's manual branch: holding *Turntable* > 10 s would otherwise lift the bell by surprise. The latch is not hold-to-run.
 - P contact instead of an `R_TRIG` block (same as `Mark_Edge`); a helper coil `Man_Spin_Any` instead of a nested parallel in `Req_Spin`.
 - Rejected: two buttons *Bell down* / *Bell up* (needs `%MX2.7` and a second HMI button for the same result).
-- Known limit (HMI issue I16): a lost FUXA release write leaves `Man_Clamp` at 1, so the next click gives no edge – one click is missed, nothing moves by itself.
+- Known limit (HMI issue I16): a lost FUXA release write leaves `Man_Clamp` at 1, so the next click gives no edge – one click is missed, nothing moves by itself. *Fixed 2026-12-01 in FUXA: writes no longer time out (I16), and the Bell button sends a 300 ms pulse from a client script, so a quick click is not lost either (I20).*
 
 **FUXA:** button label "Bell down/up", title "Manual (hold to run, Bell: click)", help line, tag descriptions of `Man_Clamp` / `Man_Feed` (`fuxa_views.py`, `fuxa_tags.py`); the button stays a hold button (H12 unchanged).
 

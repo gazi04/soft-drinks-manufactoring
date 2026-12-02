@@ -32,7 +32,9 @@ Checks:
        event per kind (several writes per click dropped FUXA's PLC link). Layout: header boxes
        inside 1280 x 96, none overlapping in a row, except a link cover, which must lie inside its own chip
     H6 Filler screen (export, stage 3): a hold-to-run button per Man_* (1 on press, 0 on
-       release and on mouseout, visible only in Manual); setpoint inputs with the right
+       release and on mouseout, visible only in Manual), Door a click running the 300 ms pulse script
+       (I20, the project's only script); on every machine screen (H6, H11-H14) the manual buttons start
+       hidden and hide while that PLC's link is lost, "No PLC link" shows then and the Manual hint hides (I19); setpoint inputs with the right
        tag and min < max; a lamp per sensor/output; pocket + state words per Anim_* tag;
        fill level and setpoint bars
     H7 Line overview (export, stage 4; every Line view): 8 slot shapes per conveyor, each bound to its own bit
@@ -91,6 +93,9 @@ Checks:
        the stored setpoints are in degC / bar (CoolSetpoint <= 10, PressSetpoint <= 5), not raw INTs
        Labeler (L6): every labeler trend tag has points, stored in degC (GlueSetpoint <= 200,
        GlueTemp <= 250), not raw INTs
+    H15 write reliability (live, issue I16): 150 writes through FUXA, round robin over the five PLCs,
+       each one repeating the setpoint value FUXA shows (nothing changes), one try each: 0 may fail.
+       Before the per-device lock (device property socketReuse "ReuseSerial") 3.3 % timed out.
 
 Run H2 with the simulator idle (no bottles moving), so the values do not change between
 the two reads; each tag still gets 3 tries. H3 writes only FillSetpoint (FUXA owns it);
@@ -118,6 +123,7 @@ from simulator import config
 
 import fuxa_tags as ft
 from fuxa_shapes import esc as fs_esc
+import fuxa_shapes as fs
 import fuxa_views as fv
 from simulator.plcs import STATE_NAMES, SYRUP_STEP_NAMES
 
@@ -439,6 +445,46 @@ LAMP_TAGS = ("ConveyerMotor1", "S2", "DoorMotor", "Entry_Load", "S3", "RinseValv
              "S5", "CapMotor", "IndexMotor", "S8", "S6", "S7", "Outfeed_Full", "Jog_Block")
 
 
+def manual_button_problems(items: dict, svg: str, item_id: str, label: str, tag: str, m: ft.Machine) -> list[str]:
+    """One manual button of machine m: hold-to-run (1 on press, 0 on release and mouseout) or, for a toggle
+    in fv.PULSE_TAGS, one click running the 300 ms pulse script (I20); shown only in m's Manual mode, hidden
+    at start and while m's PLC link is lost (I19)."""
+    item = items.get(item_id, {}).get("property", {})
+    events = item.get("events", [])
+    if tag in fv.PULSE_TAGS:
+        ok_events = events == [{"type": "click", "action": "onRunScript", "actparam": fs.PULSE_SCRIPT_ID,
+                                "actoptions": {"params": [{"name": "tag", "type": "tagid", "value": m.tag_id(tag)}]}}]
+    else:
+        ev = {(e["type"], e["actparam"], e["actoptions"].get("variableId")) for e in events}
+        ok_events = ev == {(k, n, m.tag_id(tag)) for k, n in (("mousedown", "1"), ("mouseup", "0"), ("mouseout", "0"))}
+    actions = item.get("actions", [])
+    shows = [a for a in actions if a["type"] == "show" and a["variableId"] == m.tag_id("ModeReq")]
+    link = [a for a in actions if a["variableId"] == m.status_tag_id]
+    problems = []
+    if not ok_events:
+        problems.append(f"manual {label}: events")
+    if not shows or shows[0]["range"] != {"min": fv.MANUAL, "max": fv.MANUAL}:
+        problems.append(f"manual {label}: not shown only in Manual")
+    if link != [fs.link_lost_hide(m.status_tag_id)]:
+        problems.append(f"manual {label}: no hide on a lost link (I19)")
+    if not re.search(rf'<g id="{re.escape(item_id)}" type="svg-ext-html_button"[^>]*style="display:none"', svg):
+        problems.append(f"manual {label}: not hidden at start (I19)")
+    return problems
+
+
+def manual_link_problems(items: dict, key: str, m: ft.Machine) -> list[str]:
+    """The machine screen says why its manual buttons are gone while the link is lost, and the Manual hint
+    (shown for ModeReq 0, which a lost tag reads as) hides then (I19)."""
+    problems = []
+    nolink = items.get(f"{key}_nolink", {}).get("property", {}).get("actions", [])
+    if [a for a in nolink if a["type"] == "show"] != [{"variableId": m.status_tag_id, "type": "show",
+                                                         "range": {"min": 0, "max": 0}, "options": {}}]:
+        problems.append("'No PLC link' text not on the link status")
+    if fs.link_lost_hide(m.status_tag_id) not in items.get(f"{key}_hint", {}).get("property", {}).get("actions", []):
+        problems.append("the Manual hint does not hide on a lost link")
+    return problems
+
+
 def h6_filler() -> bool:
     project = json.loads(ft.EXPORT.read_text())
     view = next((v for v in project["hmi"]["views"] if v["id"] == fv.MAIN_ID), None)
@@ -447,12 +493,10 @@ def h6_filler() -> bool:
     items, svg, problems = view["items"], view["svgcontent"], []
     mode = ft.tag_id("ModeReq")
     for label, tag in fv.MANUAL_BUTTONS:
-        item = items.get(f"HXB_man_{label.lower()}", {}).get("property", {})
-        ev = {(e["type"], e["actparam"], e["actoptions"]["variableId"]) for e in item.get("events", [])}
-        want = {(k, n, ft.tag_id(tag)) for k, n in (("mousedown", "1"), ("mouseup", "0"), ("mouseout", "0"))}
-        shows = [a for a in item.get("actions", []) if a["type"] == "show" and a["variableId"] == mode]
-        if ev != want or not shows or shows[0]["range"] != {"min": fv.MANUAL, "max": fv.MANUAL}:
-            problems.append(f"manual {label} wrong")
+        problems += manual_button_problems(items, svg, f"HXB_man_{label.lower()}", label, tag, ft.FILLER)
+    problems += manual_link_problems(items, "manual", ft.FILLER)
+    if json.loads(ft.EXPORT.read_text()).get("scripts") != [fs.pulse_script()]:
+        problems.append("the pulse script (I20) is not the project's only script")
     for _label, tag, _unit, lo, hi in fv.SETPOINTS:
         prop = items.get(f"HXI_in_{tag}", {}).get("property", {})
         opts = prop.get("options", {})
@@ -505,13 +549,9 @@ def h11_syrup() -> bool:
             problems.append(f"buffer scale note line {k} missing or outdated")
     if f"{config.BUFFER_DRAW_SCALE:g}" not in fv.buffer_scale_note()[1]:
         problems.append("buffer scale note does not name the factor")
-    for label, tag in fv.SYRUP_MANUAL_BUTTONS:  # hold to run, on the SYRUP tag, only in its Manual mode
-        item = prop(items, f"HXB_syrup_{tag}")
-        ev = {(e["type"], e["actparam"], e["actoptions"]["variableId"]) for e in item.get("events", [])}
-        want = {(k, n, S(tag)) for k, n in (("mousedown", "1"), ("mouseup", "0"), ("mouseout", "0"))}
-        shows = [a for a in item.get("actions", []) if a["type"] == "show" and a["variableId"] == mode]
-        if ev != want or not shows or shows[0]["range"] != {"min": fv.MANUAL, "max": fv.MANUAL}:
-            problems.append(f"manual {label} wrong")
+    for label, tag in fv.SYRUP_MANUAL_BUTTONS:
+        problems += manual_button_problems(items, svg, f"HXB_syrup_{tag}", label, tag, ft.SYRUP)
+    problems += manual_link_problems(items, "syrup_manual", ft.SYRUP)
     for _label, tag, _unit, lo, hi in fv.SYRUP_SETPOINTS:  # recipe inputs with the screen's limits
         p = prop(items, f"HXI_in_{tag}")
         opts = p.get("options", {})
@@ -559,13 +599,9 @@ def h12_labeler() -> bool:
         return check("H12 Labeler screen", False, "view missing")
     items, svg, problems = view["items"], view["svgcontent"], []
     L, mode = ft.LABELER.tag_id, ft.LABELER.tag_id("ModeReq")
-    for label, tag in fv.LABELER_MANUAL_BUTTONS:  # hold to run, on the LABELER tag, only in its Manual mode
-        item = prop(items, f"HXB_labeler_{tag}")
-        ev = {(e["type"], e["actparam"], e["actoptions"]["variableId"]) for e in item.get("events", [])}
-        want = {(k, n, L(tag)) for k, n in (("mousedown", "1"), ("mouseup", "0"), ("mouseout", "0"))}
-        shows = [a for a in item.get("actions", []) if a["type"] == "show" and a["variableId"] == mode]
-        if ev != want or not shows or shows[0]["range"] != {"min": fv.MANUAL, "max": fv.MANUAL}:
-            problems.append(f"manual {label} wrong")
+    for label, tag in fv.LABELER_MANUAL_BUTTONS:
+        problems += manual_button_problems(items, svg, f"HXB_labeler_{tag}", label, tag, ft.LABELER)
+    problems += manual_link_problems(items, "labeler_manual", ft.LABELER)
     if {t for _l, t in fv.LABELER_MANUAL_BUTTONS} != {n for n, *_ in ft.LABELER_TAGS if n.startswith("Man_")}:
         problems.append("not one hold button per Man_* tag")
     limits = {}
@@ -672,13 +708,9 @@ def h13_packer() -> bool:
         return check("H13 Packer screen", False, "view missing")
     items, svg, problems = view["items"], view["svgcontent"], []
     P, mode = ft.PACKER.tag_id, ft.PACKER.tag_id("ModeReq")
-    for label, tag in fv.PACKER_MANUAL_BUTTONS:  # hold to run, on the PACKER tag, only in its Manual mode
-        item = prop(items, f"HXB_packer_{tag}")
-        ev = {(e["type"], e["actparam"], e["actoptions"]["variableId"]) for e in item.get("events", [])}
-        want = {(k, n, P(tag)) for k, n in (("mousedown", "1"), ("mouseup", "0"), ("mouseout", "0"))}
-        shows = [a for a in item.get("actions", []) if a["type"] == "show" and a["variableId"] == mode]
-        if ev != want or not shows or shows[0]["range"] != {"min": fv.MANUAL, "max": fv.MANUAL}:
-            problems.append(f"manual {label} wrong")
+    for label, tag in fv.PACKER_MANUAL_BUTTONS:
+        problems += manual_button_problems(items, svg, f"HXB_packer_{tag}", label, tag, ft.PACKER)
+    problems += manual_link_problems(items, "packer_manual", ft.PACKER)
     if {t for _l, t in fv.PACKER_MANUAL_BUTTONS} != {n for n, *_ in ft.PACKER_TAGS if n.startswith("Man_")}:
         problems.append("not one hold button per Man_* tag")
     limits = {}
@@ -819,13 +851,9 @@ def h14_blowmoulder() -> bool:
     items, svg, problems = view["items"], view["svgcontent"], []
     m = ft.BLOWMOULDER
     B, mode = m.tag_id, m.tag_id("ModeReq")
-    for label, tag in fv.BLOWMOULDER_MANUAL_BUTTONS:  # press 1, release 0, only in its Manual mode (the PLC
-        item = prop(items, f"HXB_bm_{tag}")             # makes the mould a toggle: the HMI writes the same)
-        ev = {(e["type"], e["actparam"], e["actoptions"]["variableId"]) for e in item.get("events", [])}
-        want = {(k, n, B(tag)) for k, n in (("mousedown", "1"), ("mouseup", "0"), ("mouseout", "0"))}
-        shows = [a for a in item.get("actions", []) if a["type"] == "show" and a["variableId"] == mode]
-        if ev != want or not shows or shows[0]["range"] != {"min": fv.MANUAL, "max": fv.MANUAL}:
-            problems.append(f"manual {label} wrong")
+    for label, tag in fv.BLOWMOULDER_MANUAL_BUTTONS:
+        problems += manual_button_problems(items, svg, f"HXB_bm_{tag}", label, tag, ft.BLOWMOULDER)
+    problems += manual_link_problems(items, "bm_manual", ft.BLOWMOULDER)
     if {t for _l, t in fv.BLOWMOULDER_MANUAL_BUTTONS} != {n for n, *_ in ft.BLOWMOULDER_TAGS if n.startswith("Man_")}:
         problems.append("not one button per Man_* tag")
     mould_label = dict((t, lbl) for lbl, t in fv.BLOWMOULDER_MANUAL_BUTTONS).get("Man_MouldClose", "")
@@ -1458,9 +1486,9 @@ def fuxa_set(tag: str, value: int) -> None:
     body = json.dumps({"tags": [{"id": tag, "value": value}]}).encode()
     request = urllib.request.Request(f"{ft.FUXA_URL}/api/setTagValue", data=body,
                                      headers={"Content-Type": "application/json"}, method="POST")
-    # About 1-2 % of FUXA's Modbus writes time out (TransactionTimedOutError, answered with
-    # HTTP 400; issue I16, measured with and without DAQ). Up to 3 tries, so H3 tests the write
-    # path and not that flake, and the old setpoint is always written back.
+    # About 1-2 % of FUXA's Modbus writes timed out (TransactionTimedOutError, answered with
+    # HTTP 400; issue I16, fixed 2026-12-01 by the per-device lock, checked by H15). The 3 tries stay
+    # as a safety net, so the old setpoint is always written back.
     for attempt in range(3):
         try:
             urllib.request.urlopen(request, timeout=5).close()
@@ -1671,11 +1699,40 @@ def filler_live() -> list[bool]:
         plc.close()
 
 
+H15_SETPOINTS = {"filler": "FillSetpoint", "syrup": "CoolSetpoint", "labeler": "GlueSetpoint",
+                 "packer": "OvenSetpoint", "blowmoulder": "OvenSetpoint"}
+
+
+def h15_write_reliability(writes: int = 150) -> bool:
+    """Issue I16: every write through FUXA arrives, without retries (fuxa_set retries, so not used here).
+    The value written is the one FUXA shows, so the PLC keeps its setpoint."""
+    tags = [m.tag_id(H15_SETPOINTS[m.key]) for m in ft.MACHINES]
+    values = fuxa_values(tags)
+    if any(values[t] is None for t in tags):
+        return check("H15 write reliability", False, f"a PLC is not linked: {values}")
+    failed = []
+    for i in range(writes):
+        tag = tags[i % len(tags)]
+        body = json.dumps({"tags": [{"id": tag, "value": values[tag]}]}).encode()
+        request = urllib.request.Request(f"{ft.FUXA_URL}/api/setTagValue", data=body,
+                                         headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            urllib.request.urlopen(request, timeout=5).close()
+        except (urllib.error.HTTPError, OSError) as e:
+            failed.append(f"#{i} {tag}: {e}")
+        time.sleep(0.1)
+    after = fuxa_values(tags)
+    return check("H15 write reliability", not failed and after == values,
+                 f"{writes - len(failed)}/{writes} writes arrived" + (f"; {failed[:3]}" if failed else "")
+                 + ("" if after == values else f"; values changed: {values} -> {after}"))
+
+
 def main() -> None:
     results = [*h1_export(), h5_header(), h6_filler(), h7_line(), h8_alarms(), h9_trends(), h11_syrup(),
                h12_labeler(), h13_packer(), h14_blowmoulder()]
     if "--offline" not in sys.argv:
         results += filler_live() + syrup_live() + labeler_live() + packer_live() + blowmoulder_live()
+        results.append(h15_write_reliability())
     print(f"\n{sum(results)}/{len(results)} checks passed")
     sys.exit(0 if all(results) else 1)
 

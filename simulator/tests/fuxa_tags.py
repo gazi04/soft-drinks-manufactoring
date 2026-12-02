@@ -554,6 +554,12 @@ def device(machine: Machine = FILLER) -> dict:
             "delay": 10,
             "forceFC16": False,
             "timeout": 2000,
+            # Issue I16: FUXA's driver sends a write (setValue) while its poll is still on the wire, and
+            # the OpenPLC Modbus server answers only the first of two requests that arrive together;
+            # the other one times out after 2 s (measured 10/300 writes = 3.3 %). "ReuseSerial" makes
+            # the driver take a lock (one Mutex per address) around every poll AND every write, so
+            # only one request is ever in flight per PLC (0/300 after the change).
+            "socketReuse": "ReuseSerial",
         },
         "tags": tags,
     }
@@ -605,7 +611,7 @@ def main() -> None:
     import fuxa_views  # the views use this file's tag table; imported here to avoid a cycle
 
     replaced = (apply(project) + fuxa_views.apply_views(project) + fuxa_views.apply_alarms(project)
-                + fuxa_views.apply_charts(project))
+                + fuxa_views.apply_charts(project) + fuxa_views.apply_scripts(project))
     write_export(project)
     names = ", ".join(v["name"] for v in project["hmi"]["views"])
     devices = ", ".join(f"'{m.name}' ({m.address}, {len(m.tags)} tags)" for m in MACHINES)

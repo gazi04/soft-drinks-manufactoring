@@ -53,6 +53,45 @@ def test_hold_button_writes_1_on_press_0_on_release_and_when_the_pointer_leaves(
     assert covered(item["property"]["actions"], "show") == {2}  # visible only in Manual
 
 
+def test_manual_button_with_link_tag_starts_hidden_and_hides_only_on_a_lost_link():
+    """Issue I19: a PLC that never answered sends no ModeReq, so the button must start hidden; a lost link
+    (status 0) hides it, a slow one (3) and a good one (5) leave it to ModeReq."""
+    for make in (fs.hold_button, fs.pulse_button):
+        svg, items = make("b", "B", 0, 0, 80, 32, "t_man", "t_mode", 2, 2, link_tag="t_link")
+        (item,) = items.values()
+        assert '<g id="HXB_b" type="svg-ext-html_button"' in svg and 'style="display:none"' in svg.split(">")[0]
+        link = [a for a in item["property"]["actions"] if a["variableId"] == "t_link"]
+        assert link == [{"variableId": "t_link", "type": "hide", "range": {"min": 0, "max": 0}, "options": {}}]
+        assert covered(item["property"]["actions"], "show") == {2}
+    svg, _ = fs.hold_button("b", "B", 0, 0, 80, 32, "t_man", "t_mode", 2, 2)  # without link_tag: as before
+    assert "display:none" not in svg
+
+
+def test_pulse_button_runs_the_pulse_script_with_its_tag_on_one_click():
+    """Issue I20: one click event (no mousedown / mouseup writes), the script id and the tag as parameter."""
+    _svg, items = fs.pulse_button("door", "Door", 0, 0, 80, 32, "t_door", "t_mode", 2, 2)
+    assert items["HXB_door"]["property"]["events"] == [
+        {"type": "click", "action": "onRunScript", "actparam": fs.PULSE_SCRIPT_ID,
+         "actoptions": {"params": [{"name": "tag", "type": "tagid", "value": "t_door"}]}}]
+
+
+def test_pulse_script_is_a_client_script_writing_1_then_0_after_300_ms():
+    script = fs.pulse_script()
+    assert script["id"] == fs.PULSE_SCRIPT_ID and script["id"].startswith("s_")  # FUXA's script id prefix
+    assert script["mode"] == "CLIENT" and script["sync"] is False  # async: the await needs it
+    assert script["name"].isidentifier()  # FUXA uses it as the JavaScript function name
+    assert script["parameters"] == [{"name": "tag", "type": "tagid"}]
+    lines = script["code"].split("\n")
+    assert lines == ["$setTag(tag, 1);", "await new Promise(resolve => setTimeout(resolve, 300));", "$setTag(tag, 0);"]
+
+
+def test_conditional_text_hide_tag_adds_the_lost_link_hide():
+    _svg, items = fs.conditional_text("hint", "t_mode", 0, 1, 0, 0, "x", hide_tag="t_link")
+    actions = items["hint"]["property"]["actions"]
+    assert covered(actions, "show") == {0, 1}
+    assert actions[-1] == fs.link_lost_hide("t_link") and fs.link_lost_hide("t_link")["range"] == {"min": 0, "max": 0}
+
+
 def test_progress_has_the_three_children_fuxa_needs():
     svg, items = fs.progress("fill", "t_level", 0, 0, 40, 200, 0, 600, "#7b4a22")
     assert list(items) == ["GXP_fill"]

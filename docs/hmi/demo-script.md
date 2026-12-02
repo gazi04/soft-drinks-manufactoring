@@ -87,7 +87,7 @@ Spare scenarios if there are questions:
 | Red alarm chips right after starting the simulator | `Alm_CommLost` from the restart, on all five machines: **Ack**, **Reset** per machine, **Start** per machine. |
 | Machine stays red after Reset (other cases) | The cause is still there (panel switch ON: E-stop, a syrup, labeler or packer fault, fill flow < 50, glue still ≥ 200 °C, oven still ≥ 230 °C): fix it in the panel, then Reset + Start. |
 | Syrup room yellow (Starved), yellow warning *Low syrup* | The syrup tank is empty (each batch takes 90 L; rehearsal: after 22 min of running): tab `2 Syrup room`, **Deliver syrup L** `500` → **Add**; it continues by itself. |
-| A click in FUXA did nothing | About 1–2 % of FUXA's writes time out (issue I16): check the header (state, mode) and press again. |
+| A click in FUXA did nothing | Rare since 2026-12-01 (I16 fixed: one request per PLC at a time). Check the header (state, mode, *PLC LOST*); the manual buttons show only in Manual and with a PLC link. |
 | Header: *PLC LOST* on a machine chip, grey *no link* E-stop segment | `uv run python tests/demo_check.py`: D2 *Modbus server OFF* → upload that PLC from the Editor; container down → `docker compose up -d`. |
 | Trends empty | No data yet (wait one batch) or the page was opened before FUXA reconnected: reload the page. |
 | Anything else | Stop the simulator (`q`, after **Stop** for the syrup room at the end of a batch), run `tests/demo_check.py`, follow the printed fix, start again from section 1 step 3. |

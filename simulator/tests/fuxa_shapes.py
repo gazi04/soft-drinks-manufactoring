@@ -17,6 +17,8 @@ Used mechanisms:
   SVG.js show() clears the inline display, so every text starts hidden.
 - HTML button (svg-ext-html_button): click events write a value to a tag
   (onSetValue) or open a view (onpage); ranges colour the button from a tag.
+- Client script (project "scripts", mode CLIENT): runs in the browser on a click
+  (onRunScript); used for the fixed 300 ms pulse of the toggle buttons (issue I20).
 
 Ids are fixed strings so a second generator run gives the same file (screens and
 tests refer to them).
@@ -156,11 +158,22 @@ def show_hide_actions(tag_id: str, lo: int, hi: int) -> list[dict]:
     return actions
 
 
+LINK_LOST = 0  # FUXA connection status OFF: no read for 5 polls (runtime/devices/device.js); 3 = slow, 5 = ON
+
+
+def link_lost_hide(link_tag: str) -> dict:
+    """Hide action on FUXA's connection status tag of a PLC: hidden while the link is lost (issue I19).
+    Only OFF hides; a slow link (3) leaves the shape alone, so held buttons do not flicker."""
+    return {"variableId": link_tag, "type": "hide", "range": {"min": LINK_LOST, "max": LINK_LOST}, "options": {}}
+
+
 def conditional_text(element_id: str, tag_id: str, lo: int, hi: int, x: float, y: float, content: str,
-                     **style) -> Shape:
-    """A text that is visible only while the tag is in [lo, hi]."""
+                     hide_tag: str | None = None, **style) -> Shape:
+    """A text that is visible only while the tag is in [lo, hi]. hide_tag: a PLC's connection status tag;
+    the text is also hidden while that link is lost (a lost tag reads as 0 and would show it)."""
+    actions = show_hide_actions(tag_id, lo, hi) + ([link_lost_hide(hide_tag)] if hide_tag else [])
     item = {"id": element_id, "type": "svg-ext-shapes-text", "name": element_id, "label": "Shapes",
-            "property": {"actions": show_hide_actions(tag_id, lo, hi), "events": []}}
+            "property": {"actions": actions, "events": []}}
     return text(x, y, content, element_id=element_id, hidden=True, **style), {element_id: item}
 
 
@@ -186,7 +199,8 @@ def goto(view_id: str) -> dict:
 
 def button(element_id: str, label: str, x: float, y: float, w: float, h: float, events: list[dict],
            background: str = "#c8c8c8", color: str = "#1d1d1d", tag_id: str | None = None,
-           ranges: list[dict] | None = None, actions: list[dict] | None = None, font_size: int = 14) -> Shape:
+           ranges: list[dict] | None = None, actions: list[dict] | None = None, font_size: int = 14,
+           hidden: bool = False) -> Shape:
     """HTML button. With tag_id + ranges its background follows the tag (range color = background,
     range stroke = text colour). font_size: 12 for the five-machine picker (HMI B2: FUXA's md-btn has no
     padding but a 2 px margin, so a 52 px button leaves ~48 px; "Moulder" is 54.5 px at 14 bold).
@@ -197,8 +211,9 @@ def button(element_id: str, label: str, x: float, y: float, w: float, h: float, 
     element_id = element_id if element_id.startswith("HXB_") else f"HXB_{element_id}"
     style = (f"width: 100%; height: 100%; vector-effect: non-scaling-stroke; background-color: {background}; "
              f"color: {color}; font-size: {font_size}px; font-weight: bold;")
+    hide = ' style="display:none"' if hidden else ""  # until a show action runs (SVG.js show() clears it)
     svg = (f'<g id="{element_id}" type="svg-ext-html_button" fill="{background}" font-size="{font_size}" {FONT} '
-           f'text-anchor="middle" stroke="{color}">'
+           f'text-anchor="middle" stroke="{color}"{hide}>'
            f'<rect id="{element_id}_r" stroke-width="0" x="{x}" y="{y}" width="{w}" height="{h}" fill="{background}" '
            f'stroke="{color}"/>'
            f'<foreignObject id="H-{element_id}" x="{x}" y="{y}" width="{w}" height="{h}">'
@@ -216,13 +231,58 @@ def press(tag_id: str, number: int, kind: str) -> dict:
     return {"type": kind, "action": "onSetValue", "actparam": str(number), "actoptions": {"variableId": tag_id}}
 
 
+def manual_actions(show_tag: str, show_lo: int, show_hi: int, link_tag: str | None) -> list[dict]:
+    """Visible only while show_tag is in [show_lo, show_hi] (e.g. Manual) and, with link_tag, not while
+    that PLC's link is lost (issue I19)."""
+    return show_hide_actions(show_tag, show_lo, show_hi) + ([link_lost_hide(link_tag)] if link_tag else [])
+
+
 def hold_button(element_id: str, label: str, x: float, y: float, w: float, h: float, tag_id: str,
-                show_tag: str, show_lo: int, show_hi: int) -> Shape:
+                show_tag: str, show_lo: int, show_hi: int, link_tag: str | None = None) -> Shape:
     """Hold-to-run button: tag = 1 while the mouse button is held on it, 0 on release or when the
     pointer leaves it (mouseout). Visible only while show_tag is in [show_lo, show_hi]
-    (e.g. only in Manual mode); hidden HTML buttons cannot be clicked."""
+    (e.g. only in Manual mode); hidden HTML buttons cannot be clicked. With link_tag (the PLC's FUXA
+    connection status) it starts hidden and hides while the link is lost: a PLC that never answered
+    sends no ModeReq, so without this the button kept its default, visible state (issue I19)."""
     events = [press(tag_id, 1, "mousedown"), press(tag_id, 0, "mouseup"), press(tag_id, 0, "mouseout")]
-    return button(element_id, label, x, y, w, h, events, actions=show_hide_actions(show_tag, show_lo, show_hi))
+    return button(element_id, label, x, y, w, h, events, actions=manual_actions(show_tag, show_lo, show_hi, link_tag),
+                  hidden=link_tag is not None)
+
+
+PULSE_SCRIPT_ID = "s_manual_pulse"  # FUXA script ids start with "s_"
+PULSE_MS = 300  # as the test scripts press a toggle (0.3 s): several PLC scans, the rising edge is always seen
+
+
+def pulse_script() -> dict:
+    """FUXA client script (runs in the browser): write 1, wait PULSE_MS, write 0 to the tag given as
+    parameter. FUXA puts `let tag = '<tag id>';` in front and runs it as an async function, so `await` works.
+    Issue I20: a hold button wrote 1 on mousedown and 0 on mouseup; a quick click put both writes into one
+    PLC scan and the PLC never saw the rising edge its toggle needs."""
+    return {
+        "id": PULSE_SCRIPT_ID,
+        "name": "manual_pulse",  # FUXA uses the name as the JavaScript function name
+        "code": f"$setTag(tag, 1);\nawait new Promise(resolve => setTimeout(resolve, {PULSE_MS}));\n$setTag(tag, 0);",
+        "sync": False,
+        "parameters": [{"name": "tag", "type": "tagid"}],
+        "mode": "CLIENT",
+        "permission": None,
+        "permissionRoles": {"enabled": None},
+        "scheduling": None,
+    }
+
+
+def run_script(script_id: str, tag_id: str) -> dict:
+    """Click event: run a script with the tag id as its parameter `tag`."""
+    return {"type": "click", "action": "onRunScript", "actparam": script_id,
+            "actoptions": {"params": [{"name": "tag", "type": "tagid", "value": tag_id}]}}
+
+
+def pulse_button(element_id: str, label: str, x: float, y: float, w: float, h: float, tag_id: str,
+                 show_tag: str, show_lo: int, show_hi: int, link_tag: str | None = None) -> Shape:
+    """Click button for a manual toggle (the PLC acts on the rising edge): one click = one 300 ms pulse
+    from the client script, however short the click (issue I20). Visible like hold_button."""
+    return button(element_id, label, x, y, w, h, [run_script(PULSE_SCRIPT_ID, tag_id)],
+                  actions=manual_actions(show_tag, show_lo, show_hi, link_tag), hidden=link_tag is not None)
 
 
 def circle_ranges(element_id: str, tag_id: str, cx: float, cy: float, r: float, ranges: list[dict],

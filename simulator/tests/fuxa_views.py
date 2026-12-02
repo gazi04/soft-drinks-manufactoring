@@ -466,6 +466,30 @@ def setpoint_box(b: Builder) -> None:
                   size=12, color=MUTED))
 
 
+# Manual buttons whose PLC rung acts on the rising edge (a toggle or one pulse per press): a click runs the
+# 300 ms pulse script instead of hold-to-run, so a quick click is never lost between two scans (issue I20).
+PULSE_TAGS = frozenset({"Man_Door", "Man_Clamp", "Man_MouldClose"})
+NO_LINK_TEXT = "No PLC link – manual buttons off"
+
+
+def manual_button(element_id: str, label: str, x: float, y: float, w: float, h: float, m: ft.Machine,
+                  tag: str) -> fs.Shape:
+    """One manual button of machine m: hold-to-run, or a click pulse for PULSE_TAGS. Visible only in
+    that machine's Manual mode and only while FUXA has a link to its PLC (issue I19)."""
+    make = fs.pulse_button if tag in PULSE_TAGS else fs.hold_button
+    return make(element_id, label, x, y, w, h, m.tag_id(tag), m.tag_id("ModeReq"), MANUAL, MANUAL,
+                link_tag=m.status_tag_id)
+
+
+def manual_link_texts(b: Builder, key: str, m: ft.Machine, hint: str, x: float, y: float) -> None:
+    """The Manual hint (outside Manual) and, at the same place, "No PLC link" while the link is lost.
+    A lost ModeReq reads as 0 (Stop) in FUXA, so the hint hides on the link status too (issue I19)."""
+    b.add(fs.conditional_text(f"{key}_hint", m.tag_id("ModeReq"), 0, MANUAL - 1, x, y, hint, size=13, color=MUTED,
+                              hide_tag=m.status_tag_id))
+    b.add(fs.conditional_text(f"{key}_nolink", m.status_tag_id, fs.LINK_LOST, fs.LINK_LOST, x, y, NO_LINK_TEXT,
+                              size=13, bold=True, color="#a00000"))
+
+
 def manual_box(b: Builder) -> None:
     b.add(fs.rect(596, 420, 668, 280, "#dcdcdc", rx=6))
     b.add(fs.text(612, 450, "Manual (hold to run; Door: one bottle per press)", size=15, bold=True))
@@ -473,12 +497,11 @@ def manual_box(b: Builder) -> None:
     b.add(fs.conditional_text("manual_blocked", T("Jog_Block"), 1, 1, 612, 610,
                               "Manual blocked: a button was held > 10 s (or a page was closed). Release all buttons.",
                               size=13, bold=True, color="#a00000"))
-    b.add(fs.conditional_text("manual_hint", T("ModeReq"), 0, MANUAL - 1, 612, 500,
-                              "The manual buttons appear in Manual mode – press Manual in the header.",
-                              size=13, color=MUTED))
+    manual_link_texts(b, "manual", ft.FILLER, "The manual buttons appear in Manual mode – press Manual in the header.",
+                      612, 500)
     for i, (label, tag) in enumerate(MANUAL_BUTTONS):
         x, y = 612 + (i % 3) * 150, 475 + (i // 3) * 64
-        b.add(fs.hold_button(f"man_{label.lower()}", label, x, y, 136, 48, T(tag), T("ModeReq"), MANUAL, MANUAL))
+        b.add(manual_button(f"man_{label.lower()}", label, x, y, 136, 48, ft.FILLER, tag))
     b.add(fs.text(612, 630, "Interlocks (checked by the PLC): Fill only with a bottle at S4, up to the setpoint;",
                   size=12, color=MUTED))
     b.add(fs.text(612, 650, "Door only into an empty entry pocket; Index only with valves closed, cap head stopped.",
@@ -639,11 +662,10 @@ def syrup_setpoints(b: Builder) -> None:
 def syrup_manual(b: Builder) -> None:
     b.add(fs.rect(792, 420, 472, 280, "#dcdcdc", rx=6))
     b.add(fs.text(808, 450, "Manual (hold to run)", size=15, bold=True))
-    b.add(fs.conditional_text("syrup_manual_hint", S("ModeReq"), 0, MANUAL - 1, 808, 500,
-                              "The buttons appear in Manual mode (header).", size=13, color=MUTED))
+    manual_link_texts(b, "syrup_manual", ft.SYRUP, "The buttons appear in Manual mode (header).", 808, 500)
     for i, (label, tag) in enumerate(SYRUP_MANUAL_BUTTONS):
         x, y = 808 + (i % 3) * 150, 470 + (i // 3) * 60
-        b.add(fs.hold_button(f"syrup_{tag}", label, x, y, 136, 48, S(tag), S("ModeReq"), MANUAL, MANUAL))
+        b.add(manual_button(f"syrup_{tag}", label, x, y, 136, 48, ft.SYRUP, tag))
     b.add(fs.conditional_text("syrup_manual_blocked", S("Jog_Block"), 1, 1, 808, 598,
                               "Manual blocked: a button was held > 10 s. Release all.", size=13, bold=True,
                               color="#a00000"))
@@ -843,11 +865,10 @@ def labeler_setpoints(b: Builder) -> None:
 def labeler_manual(b: Builder) -> None:
     b.add(fs.rect(792, 420, 472, 280, "#dcdcdc", rx=6))
     b.add(fs.text(808, 450, "Manual (hold to run, Bell: click)", size=15, bold=True))
-    b.add(fs.conditional_text("labeler_manual_hint", L("ModeReq"), 0, MANUAL - 1, 808, 500,
-                              "The buttons appear in Manual mode (header).", size=13, color=MUTED))
+    manual_link_texts(b, "labeler_manual", ft.LABELER, "The buttons appear in Manual mode (header).", 808, 500)
     for i, (label, tag) in enumerate(LABELER_MANUAL_BUTTONS):
         x, y = 808 + (i % 4) * 112, 470 + (i // 4) * 58
-        b.add(fs.hold_button(f"labeler_{tag}", label, x, y, 108, 48, L(tag), L("ModeReq"), MANUAL, MANUAL))
+        b.add(manual_button(f"labeler_{tag}", label, x, y, 108, 48, ft.LABELER, tag))
     b.add(fs.conditional_text("labeler_manual_blocked", L("Jog_Block"), 1, 1, 808, 598,
                               "Manual blocked: a button was held > 10 s. Release all.", size=13, bold=True,
                               color="#a00000"))
@@ -1088,11 +1109,10 @@ def packer_manual(b: Builder) -> None:
     x = 948
     b.add(fs.rect(x - 4, 410, 320, 290, "#dcdcdc", rx=6))
     b.add(fs.text(x + 8, 436, "Manual (hold to run)", size=15, bold=True))
-    b.add(fs.conditional_text("packer_manual_hint", P("ModeReq"), 0, MANUAL - 1, x + 8, 480,
-                              "The buttons appear in Manual mode.", size=13, color=MUTED))
+    manual_link_texts(b, "packer_manual", ft.PACKER, "The buttons appear in Manual mode.", x + 8, 480)
     for i, (label, tag) in enumerate(PACKER_MANUAL_BUTTONS):
         bx, by = x + 4 + (i % 4) * 78, 450 + (i // 4) * 52
-        b.add(fs.hold_button(f"packer_{tag}", label, bx, by, 74, 46, P(tag), P("ModeReq"), MANUAL, MANUAL))
+        b.add(manual_button(f"packer_{tag}", label, bx, by, 74, 46, ft.PACKER, tag))
     b.add(fs.conditional_text("packer_manual_blocked", P("Jog_Block"), 1, 1, x + 8, 572,
                               "Blocked: a button held > 10 s. Release all.", size=12, bold=True, color="#a00000"))
     for k, line in enumerate(("Interlocks (the PLC, also in Manual):",
@@ -1381,11 +1401,10 @@ def blowmoulder_manual(b: Builder) -> None:
     x = 852
     b.add(fs.rect(x - 4, 410, 416, 290, "#dcdcdc", rx=6))
     b.add(fs.text(x + 8, 436, "Manual (hold to run, Mould: click)", size=15, bold=True))
-    b.add(fs.conditional_text("bm_manual_hint", BM("ModeReq"), 0, MANUAL - 1, x + 8, 480,
-                              "The buttons appear in Manual mode.", size=13, color=MUTED))
+    manual_link_texts(b, "bm_manual", ft.BLOWMOULDER, "The buttons appear in Manual mode.", x + 8, 480)
     for i, (label, tag) in enumerate(BLOWMOULDER_MANUAL_BUTTONS):
         bx, by = x + 4 + (i % 4) * 102, 450 + (i // 4) * 52
-        b.add(fs.hold_button(f"bm_{tag}", label, bx, by, 98, 46, BM(tag), BM("ModeReq"), MANUAL, MANUAL))
+        b.add(manual_button(f"bm_{tag}", label, bx, by, 98, 46, ft.BLOWMOULDER, tag))
     b.add(fs.conditional_text("bm_manual_blocked", BM("Jog_Block"), 1, 1, x + 8, 572,
                               "Blocked: a button held > 10 s. Release all.", size=12, bold=True, color="#a00000"))
     for k, line in enumerate(("Interlocks (the PLC, also in Manual):",
@@ -1935,6 +1954,12 @@ def blowmoulder_trends(b: Builder) -> None:
     b.add(fs.text(64, 714, f"Last {BLOWMOULDER_CHARTS[0][2]} min (temperature, lamps), {BLOWMOULDER_CHARTS[2][2]} min "
                   f"(pressure), {BLOWMOULDER_CHARTS[3][2]} min (bottles, state). °C / bar as shown.", size=12,
                   color=MUTED))
+
+
+def apply_scripts(project: dict) -> list[str]:
+    """The client script behind the toggle buttons' 300 ms pulse (issue I20); the project has no other script."""
+    project["scripts"] = [fs.pulse_script()]
+    return ["1 script"]
 
 
 def apply_charts(project: dict) -> list[str]:
