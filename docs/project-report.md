@@ -574,7 +574,28 @@ Alarms are BOOLs in `%MX5.0–%MX5.7` (section 6.2), shown in FUXA's alarm list.
 
 ### 9.4 Maintenance counters
 
-Each `FB_Motor` instance counts **run hours** and **start cycles**. They are shown on the HMI and can trigger a "maintenance due" message, which supports the preventive-maintenance part of the course.
+Every motor in all five programs runs through an `FB_Motor` instance, and each instance counts two values for maintenance:
+
+- `Starts` (DINT): the number of motor starts, counted on the rising edge of the output. Many starts wear the contactor.
+- `RunTime` (DINT): the running time in seconds, counted by an internal 1 s TON. Long running wears bearings and belts.
+
+The counters live inside the function block instances. They are visible in the OpenPLC Editor debugger, but they are not mapped to Modbus, so FUXA does not show them, and there is no "maintenance due" warning. They are not declared `RETAIN`, so a PLC restart sets them back to zero. Showing them on the HMI is described as a future improvement in section 12.
+
+### 9.5 Grounding and preventive maintenance
+
+The line is simulated, so there is no wiring to ground. On real hardware these rules would apply:
+
+- **Protective earth (PE):** every motor frame, the control cabinet, the conveyor frames and the tank bodies connect to PE, so a broken insulation trips the protection device instead of putting voltage on metal parts.
+- **Separate earths:** the 24 V DC control supply has its 0 V tied to PE at one single point in the cabinet. Signal ground and power earth meet only there, so motor currents do not flow through the sensor wiring.
+- **Analog signals** (temperatures, tank levels, blow pressure) use shielded twisted-pair cables. The shield is grounded at the cabinet end only, so no current loop forms through it. 4–20 mA signals are preferred over 0–10 V because a current is less sensitive to noise and a wire break reads below 4 mA. The blow moulder shows this idea: a raw pressure value of -2000 is treated as a sensor wire break and raises `Alm_PressureSensor`.
+- **Cable routing:** signal cables run apart from motor and heater power cables, and cross them at right angles.
+- **Software filters do not replace grounding.** The time filters in the programs (for example `Outfeed_Full`, 2 s on / 3 s off) smooth out process noise such as passing bottles, not electrical noise.
+
+Preventive maintenance means servicing a machine before it fails, based on time or use, not after a breakdown. In this project it is supported by:
+
+- the `Starts` / `RunTime` counters of `FB_Motor` (section 9.4), which would set the service interval for each motor (for example: grease the bearings every 2000 running hours, check the contactor every 100 000 starts);
+- FUXA's alarm history: repeated timeouts on one station (for example `Alm_FillTimeout`) point to a part that is wearing out before it fails;
+- periodic checks that a real plant would add to its maintenance plan: test the E-stop chain, calibrate the temperature and pressure sensors, clean the photo-eyes, check the belt tension, refill the glue and the film in time.
 
 ## 10. Course syllabus coverage
 
@@ -592,7 +613,7 @@ Every weekly topic of the course appears in at least one machine.
 | XI | Sequencer | Step variable plus compare in every machine (the IEC equivalent of SQO) |
 | XIII | PLC networks | Modbus TCP between five PLCs, the simulator and FUXA; `Product_Available` handshake, E-stop chain, heartbeat; FUXA as a small SCADA with alarm history and trends (data logging) |
 
-The project also shows the difference between **combinational control** (interlocks and permissives, labelled as such in every program) and **sequential control** (the step sequencers). Grounding of sensors and motors and preventive maintenance are covered in the documentation, supported by the run-hour counters.
+The project also shows the difference between **combinational control** (interlocks and permissives, labelled as such in every program) and **sequential control** (the step sequencers). Grounding of sensors and motors and preventive maintenance are covered in section 9.5, supported by the motor counters of `FB_Motor` (section 9.4).
 
 ## 11. Development plan and risks
 
@@ -624,3 +645,13 @@ No technical point is open. The four listed on 2026-11-29 were fixed at their ca
 - **OpenPLC v4 Modbus mapping:** the %MW offsets must be confirmed before the address map is fixed. *Outcome: verified 2026-10-28 (section 6.2).*
 - **Five runtimes:** five OpenPLC containers use more memory and must each be programmed separately from the editor. Each project is stored in its own folder under `plcs/` in Git.
 - **HMI refresh rate:** polling five devices may slow FUXA; the polling interval is tuned per device, and animation uses slots instead of continuous motion.
+
+## 12. Future improvements
+
+The line works as designed. These improvements were left out on purpose, to keep the semester's scope realistic, and are the next steps if the project continues:
+
+1. **Maintenance counters on the HMI.** Show each motor's `Starts` and `RunTime` (section 9.4) in FUXA and warn when a motor is due for service. Needed per PLC: a `MOVE` of every counter into located `%MW` words (each DINT takes two 16-bit registers), the counters declared `RETAIN` so they survive a restart, a service-interval setpoint per motor, a compare that sets a "maintenance due" warning bit, a reset command for after the service, and in FUXA a maintenance panel per machine plus one warning per motor in the alarm list. It is left out because it changes all five PLC programs and their tests for a feature that adds no new syllabus topic.
+2. **Fill level check and reject station on the filler.** After filling, a window compare `FillMin` ≤ level ≤ `FillMax`; a bottle outside the window is pushed into a reject bin, with a "reject confirmed" sensor (timeout → alarm), a "bin full" sensor, a reject counter and a reject rate on the HMI (details: `docs/filler/progress.md`, "Future enhancements"). The same reject path would also take out the bottles the line cannot handle today: a half-wrapped label after an E-stop at the labeler, or a half-blown bottle at the blow moulder (today both go on and the operator takes them off by hand).
+3. **Line-wide Start / Stop / Reset.** One button for all five PLCs. FUXA 1.3.5 drops its PLC link when one click sends several writes (HMI issue I13), so today each machine is started from its own header row. A small line master (one more PLC, or a newer FUXA version) could send the commands one after the other.
+4. **More sensors where the PLC now relies on memory.** An entry pocket sensor on the filler (today the `Entry_Load` latch, which is not retained over a restart) and a group sensor on the packer's collation table (today the CTU is the only count, so bottles removed by hand make the next group short).
+5. **Real hardware.** Run the same programs on a real PLC with real I/O. The simulator is replaced by the field wiring, and the grounding rules of section 9.5 apply. Since every machine uses the standard interface (section 6.2), the HMI stays the same.
