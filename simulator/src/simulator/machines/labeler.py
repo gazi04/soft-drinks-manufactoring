@@ -23,7 +23,9 @@ Stage 1: the POCKET (class Labeler), which owns both and moves the bottle:
                blocks added by the operator mix in by mass
     LabelWeb   the web moves while LabelFeed is ON and the roll is not empty; every label
                length a registration mark passes (timed Label_Mark pulse, one label off the
-               roll); the fed label sticks to the bottle (Bottle.label_mm) only when the bottle
+               roll) and the feed drive stops exactly there by itself (registration input,
+               re-armed when LabelFeed drops), so every label is 210 mm whatever the tick;
+               the fed label sticks to the bottle (Bottle.label_mm) only when the bottle
                spins and the glue roller puts warm glue on it, otherwise it is lost
 
 Like the other machines, the labeler decides nothing: if the PLC feeds a label with cold
@@ -138,12 +140,12 @@ class LabelWeb:
     def __init__(self, labels: int = config.ROLL_LABELS) -> None:
         self.labels_left = labels  # labels still on the roll
         self.web_mm = 0.0  # position inside the current label period (a mark every LABEL_LENGTH_MM)
-        self.tail_mm = config.ROLL_TAIL_MM if labels > 0 else 0.0  # web after the last mark (none on a bare core)
         self.since_cut_mm = 0.0  # web fed since the last cut (audit only)
         self.marks = 0  # registration marks passed (= labels pulled off the roll)
         self.lost_mm = 0.0  # label fed but not stuck to a bottle
         self.torn = False  # injected fault: the web is torn, the rollers turn but nothing moves
         self._mark_timer = 0.0  # remaining time of the Label_Mark pulse
+        self._armed = True  # registration stop: the drive feeds until the next mark, then waits for LabelFeed OFF
         self._cutter_was_on = False
         self._audit = Audit()
 
@@ -171,18 +173,25 @@ class LabelWeb:
             self.since_cut_mm = 0.0
         self._cutter_was_on = out.cutter
 
-        # 3. Feed: the web moves only while the roll has web left (the labels plus the tail after the last mark)
-        wanted = config.LABEL_FEED_MM_S * dt if out.label_feed and not self.torn else 0.0
-        fed = min(wanted, self.web_left_mm)
+        # 3. Feed with a registration stop: the drive feeds at most up to the next mark and stops there by
+        #    itself (a servo's registration input), whatever the tick length; the PLC sees the mark a tick
+        #    later and drops LabelFeed, which re-arms the drive for the next label. Without the stop, the
+        #    run-on until the PLC's answer (up to one tick of web) was taken from the next label.
+        if not out.label_feed:
+            self._armed = True
+        feeding = out.label_feed and self._armed and not self.torn and self.labels_left > 0
+        wanted = config.LABEL_FEED_MM_S * dt if feeding else 0.0
+        fed = min(wanted, self.web_left_mm)  # web_left_mm: up to the next mark
         if fed > 0:
             self.web_mm += fed
             self.since_cut_mm += fed
-            while self.web_mm >= config.LABEL_LENGTH_MM and self.labels_left > 0:
-                # a registration mark passes: one label length is off the roll
-                self.web_mm -= config.LABEL_LENGTH_MM
+            if self.web_mm >= config.LABEL_LENGTH_MM - _EPSILON:
+                # the registration mark: one label length is off the roll, the drive stops here
+                self.web_mm = 0.0
                 self.labels_left -= 1
                 self.marks += 1
                 self._mark_timer = config.LABEL_MARK_PULSE_S
+                self._armed = False
 
         # 4. Glue and bottle: the fed length sticks only with warm glue on a spinning bottle
         glued = False
@@ -221,16 +230,14 @@ class LabelWeb:
             raise ValueError(f"labels must be >= 0, got {labels}")
         self.labels_left = labels
         self.web_mm = 0.0
-        self.tail_mm = config.ROLL_TAIL_MM if labels > 0 else 0.0
 
     @property
     def web_left_mm(self) -> float:
-        """Web still on the roll: the rest of the current label, the labels after it and the tail.
-
-        `Roll_Empty` comes at the last mark (no label left), but the PLC stops the feed one or two ticks
-        later; the tail lets that run-on finish the last label instead of cutting it short.
-        """
-        return max(0.0, self.labels_left * config.LABEL_LENGTH_MM - self.web_mm + self.tail_mm)
+        """Web the drive may still feed before it stops: the rest of the current label up to its mark
+        (0 on an empty roll: `Roll_Empty` comes at the last mark)."""
+        if self.labels_left <= 0:
+            return 0.0
+        return max(0.0, config.LABEL_LENGTH_MM - self.web_mm)
 
     # --- Sensors ----------------------------------------------------------------------
     @property

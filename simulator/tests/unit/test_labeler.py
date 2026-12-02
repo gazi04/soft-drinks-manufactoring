@@ -146,9 +146,9 @@ class Station:
         self.now = 0.0
         self.warnings: list[str] = []
 
-    def tick(self, out: LabelerOutputs, spinning: bool = True) -> None:
-        self.now += TICK
-        self.warnings += warnings(self.web.step(out, self.bottle, spinning, self.tank, TICK, self.now))
+    def tick(self, out: LabelerOutputs, spinning: bool = True, dt: float = TICK) -> None:
+        self.now += dt
+        self.warnings += warnings(self.web.step(out, self.bottle, spinning, self.tank, dt, self.now))
 
 
 def wrap_one_label(st: Station, limit_s: float = 10.0) -> tuple[float, int]:
@@ -180,8 +180,8 @@ def test_one_label_gives_one_mark_well_below_label_timeout():
     assert t < PLC_LABEL_TIMEOUT_S
     assert 1 <= on_ticks <= 4  # at least one tick, gone long before the next WRAP
     assert st.web.labels_left == config.ROLL_LABELS - 1 and st.web.marks == 1
-    # the web runs on until the tick the edge is seen: 210 mm is 10.5 ticks of 20 mm -> 220 mm
-    assert config.LABEL_LENGTH_MM <= st.bottle.label_mm <= config.LABEL_LENGTH_MM + config.LABEL_FEED_MM_S * TICK
+    # 210 mm is 10.5 ticks of 20 mm: the feed drive stops at the mark inside the 11th tick (registration stop)
+    assert st.bottle.label_mm == pytest.approx(config.LABEL_LENGTH_MM)
     assert st.web.lost_mm == 0 and not st.warnings
 
 
@@ -192,11 +192,11 @@ def test_many_labels_no_drift():
         st.bottle = Bottle(id=i + 1)
         t, _ = wrap_one_label(st)
         times.append(t)
-        assert st.bottle.label_mm == pytest.approx(config.LABEL_LENGTH_MM, abs=config.LABEL_FEED_MM_S * TICK + 1e-6)
+        assert st.bottle.label_mm == pytest.approx(config.LABEL_LENGTH_MM)  # every label whole, none shorter
         for _ in range(20):  # PRESS, UNCLAMP, DISCHARGE, gate: the web stands
             st.tick(OFF, spinning=False)
     assert st.web.marks == 20 and st.web.labels_left == config.ROLL_LABELS - 20
-    assert max(times) - min(times) <= TICK + 1e-9  # the overrun after one mark does not shift the next
+    assert max(times) - min(times) <= TICK + 1e-9  # no drift: the marks stay every 210 mm of web
     assert not st.warnings
 
 
@@ -205,22 +205,18 @@ def test_glue_taken_per_label():
     before = st.tank.glue_kg
     wrap_one_label(st)
     used_g = (before - st.tank.glue_kg) * 1000
-    assert used_g == pytest.approx(config.GLUE_PER_LABEL_G, rel=0.15)  # plus the overrun of one tick
+    assert used_g == pytest.approx(config.GLUE_PER_LABEL_G)  # exactly one label: the web stops at the mark
 
 
-def test_empty_roll_feeds_only_its_tail_and_gives_no_mark():
+def test_empty_roll_feeds_nothing_and_gives_no_mark():
     st = Station(labels=1)
     wrap_one_label(st)
-    assert st.web.roll_empty and st.web.roll_low
-    label_before = st.bottle.label_mm
-    for _ in range(round(PLC_LABEL_TIMEOUT_S / TICK)):
+    assert st.web.roll_empty and st.web.roll_low and st.web.web_left_mm == 0
+    assert st.bottle.label_mm == pytest.approx(config.LABEL_LENGTH_MM)  # the last label is whole
+    for _ in range(round(PLC_LABEL_TIMEOUT_S / TICK)):  # WRAP on an empty roll: LabelTimeout in the PLC
         st.tick(WRAP)
         assert not st.web.label_mark
-    # after the last mark only the rest of the tail moves, then the web stands
-    assert st.bottle.label_mm - label_before == pytest.approx(config.ROLL_TAIL_MM - (label_before - config.LABEL_LENGTH_MM))
-    assert st.web.web_left_mm == 0
-    st.tick(WRAP)
-    assert st.bottle.label_mm == pytest.approx(config.LABEL_LENGTH_MM + config.ROLL_TAIL_MM)
+    assert st.bottle.label_mm == pytest.approx(config.LABEL_LENGTH_MM) and st.web.lost_mm == 0
     st.web.load_roll()
     assert not st.web.roll_empty and not st.web.roll_low
     wrap_one_label(st)  # works again after the roll change
@@ -241,24 +237,55 @@ def wrap_with_run_on(st: Station, run_on_ticks: int, limit_s: float = 10.0) -> N
     st.tick(LabelerOutputs(clamp_valve=True, spin_motor=True, cutter=True))
 
 
-@pytest.mark.parametrize("run_on_ticks", [1, 2])
-def test_last_label_of_a_roll_is_whole_despite_the_run_on(run_on_ticks):
-    """Found live (labeler stage 7, roll_empty): the web stopped at the last mark, the run-on of the
-    label before was missing and the last label left with 169 of 210 mm. The tail finishes it."""
-    st = Station(labels=2)
+@pytest.mark.parametrize("run_on_ticks", [0, 1, 2, 3])
+def test_feed_stops_at_the_mark_whatever_the_run_on(run_on_ticks):
+    """Registration stop (2026-12-01): the PLC drops Label_Feed one or two ticks after the mark, but the
+    feed drive stops AT the mark by itself, so no web runs on into the next label. Before, the run-on
+    (up to 200 mm/s x one tick) was taken from the next label: 240 mm, then 180 mm (broken) at 0.3 s ticks.
+    Also the last label of a roll is whole without any web after its last mark."""
+    st = Station(labels=3)
     lengths = []
-    for i in range(3):  # two labels, then the roll is empty
+    for i in range(4):  # three labels, then the roll is empty
         st.bottle = Bottle(id=i + 1)
         try:
             wrap_with_run_on(st, run_on_ticks, limit_s=PLC_LABEL_TIMEOUT_S)
-        except AssertionError:  # the third wrap: no mark any more (the PLC's LabelTimeout would follow)
+        except AssertionError:  # the fourth wrap: no mark any more (the PLC's LabelTimeout would follow)
             break
         lengths.append(st.bottle.label_mm)
-    assert len(lengths) == 2 and st.web.roll_empty
-    for length in lengths:
-        assert length >= config.BROKEN_LABEL_SHARE * config.LABEL_LENGTH_MM  # whole, no "broken label"
-    assert lengths[1] == pytest.approx(config.LABEL_LENGTH_MM, abs=config.LABEL_FEED_MM_S * TICK + 1e-6)
-    assert not st.warnings
+    assert lengths == pytest.approx([config.LABEL_LENGTH_MM] * 3) and st.web.roll_empty
+    assert st.web.lost_mm == 0 and not st.warnings
+
+
+def test_feed_needs_label_feed_off_once_before_the_next_label():
+    """Held Label_Feed after the mark (e.g. Manual, button held): the web stands. It feeds again only
+    after Label_Feed was OFF for one tick (the drive re-arms its registration input)."""
+    st = Station()
+    wrap_with_run_on(st, 0)  # ends with one tick of Cutter, Label_Feed OFF: re-armed
+    st.bottle = Bottle(id=2)
+    while not st.web.label_mark:
+        st.tick(WRAP)
+    for _ in range(30):  # 3 s held after the mark
+        st.tick(WRAP)
+    assert st.bottle.label_mm == pytest.approx(config.LABEL_LENGTH_MM) and st.web.marks == 2
+    st.tick(OFF)
+    st.tick(WRAP)
+    assert st.bottle.label_mm == pytest.approx(config.LABEL_LENGTH_MM + config.LABEL_FEED_MM_S * TICK)
+
+
+@pytest.mark.parametrize("dt", [0.1, 0.2, 0.22, 0.25, 0.29, 0.3, 0.35])
+def test_label_length_does_not_depend_on_the_tick(dt):
+    """Late ticks (labeler test line, found 2026-11-23): with 0.22 / 0.29 / 0.3 s ticks every second
+    label was 170-180 mm. Now each one is 210 mm, with a run-on of one late tick each time."""
+    st = Station()
+    for i in range(6):
+        st.bottle = Bottle(id=i + 1)
+        before = st.web.label_mark
+        while not (st.web.label_mark and not before):
+            before = st.web.label_mark
+            st.tick(WRAP, dt=dt)
+        st.tick(WRAP, dt=dt)  # the PLC sees the mark one tick late
+        st.tick(LabelerOutputs(clamp_valve=True, spin_motor=True, cutter=True), dt=dt)
+        assert st.bottle.label_mm == pytest.approx(config.LABEL_LENGTH_MM), f"label {i + 1}"
 
 
 def test_roll_low_threshold():
@@ -303,8 +330,12 @@ def test_glue_roller_runs_dry_warning():
 def test_knife_missed_warning_and_cut_resets_it():
     st = Station()
     st.web.since_cut_mm = 0.0
-    for _ in range(round(1.5 * config.LABEL_LENGTH_MM / config.LABEL_FEED_MM_S / TICK) + 2):
-        st.tick(WRAP)
+    for _ in range(2):  # two labels, the feed stops at each mark and is dropped, but the knife never cuts
+        while not st.web.label_mark:
+            st.tick(WRAP)
+        while st.web.label_mark:  # Label_Feed OFF until the mark pulse is over
+            st.tick(OFF)
+    assert st.web.since_cut_mm == pytest.approx(2 * config.LABEL_LENGTH_MM)
     assert any("knife did not cut" in w for w in st.warnings)
     st.tick(LabelerOutputs(cutter=True))
     assert st.web.since_cut_mm == 0

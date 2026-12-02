@@ -294,15 +294,15 @@ def test_c3_standing_blocks_the_labeler_without_a_jam_issue_i18():
 
 
 # --- Late ticks: the counted pulses ----------------------------------------------------------
-# The labeler's own late-tick weakness (found here, not a packer matter): ticks of 0.2-0.29 s can give a
-# label 170-180 mm long (broken), and the packer then reports that bottle in its pack.
-LABELER_LATE_TICK = ("left the labeler with a broken label", "left the oven with bottles without a whole label")
+# Found here first: late ticks of 0.2-0.29 s gave the labeler broken labels (170-180 mm). Fixed 2026-12-01 by
+# the label web's registration stop (test_plant_labeler.test_late_ticks_give_no_broken_label), so every
+# warning counts again below.
 
 
 @pytest.mark.parametrize("pattern", [(0.15,), (0.1, 0.1, 0.25)], ids=["0.15 s", "every 3rd 0.25 s"])
 def test_late_ticks_lose_no_counted_pulse(pattern):
     """No bottle and no 50 mm of film is missed: every sheet gets exactly its 17 pulse marks, and no
-    7th bottle or short group warns (the check on the other warnings). Both patterns stay below the 0.3 s slow-tick warning. With a plain OR instead of
+    7th bottle or short group warns, and no label is broken (no warning at all). Both patterns stay below the 0.3 s slow-tick warning. With a plain OR instead of
     the PulseWire the isolated 0.25 s ticks merge Film_Pulse edges (64 marks instead of 34)."""
     line = bottles(12)
     t, i = 0.0, 0
@@ -312,8 +312,7 @@ def test_late_ticks_lose_no_counted_pulse(pattern):
         t, i = t + dt, i + 1
         assert t < 500, "two packs not made with late ticks"
     assert plant_film_exact(line)
-    other = [w for w in line.warnings() if not any(x in w for x in LABELER_LATE_TICK)]
-    assert not other, other
+    assert not line.warnings(), line.warnings()
 
 
 def plant_film_exact(line: Line) -> bool:

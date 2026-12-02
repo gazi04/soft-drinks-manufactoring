@@ -123,7 +123,6 @@ LABEL_FEED_MM_S = 200.0  # web speed = bottle surface speed at about 1 turn/s: 1
 LABEL_MARK_PULSE_S = 0.3  # Label_Mark pulse; at least one full tick, so the PLC sees the edge (as S6)
 ROLL_LABELS = 1000  # labels on a new roll
 ROLL_LOW_LABELS = 50  # Roll_Low at or below this
-ROLL_TAIL_MM = 40.0  # web after the roll's last mark: the PLC stops the feed 1-2 ticks after the Label_Mark edge
 # (20-40 mm run-on), so the last label needs this much web past its mark to be whole (Roll_Empty is ON at the mark)
 KNIFE_MISSED_FACTOR = 1.5  # audit: more than 1.5 label lengths without a cut = the knife did not cut
 

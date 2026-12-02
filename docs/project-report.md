@@ -411,7 +411,7 @@ As built for the syrup room (`machines/syrup.py`; every parameter in `config.py`
 As built for the labeler (`machines/labeler.py`; every time checked against the PLC timeout it must fit):
 
 - **Gate and pocket:** a bottle needs 0.3 s in the open gate and 0.5 s to the pocket; the bell needs 0.5 s up or down (`ClampTimeout` 2 s); the turntable makes one turn per second with a 0.3 s `Spin_Pulse`; the pusher needs 0.5 s to put the bottle onto C3 (`OutTimeout` 3 s).
-- **Label web:** 200 mm/s, one label 210 mm (1.05 s against `LabelTimeout` 5 s); `Label_Mark` is a timed 0.3 s pulse per label, so the PLC sees every edge although it stops the feed one tick late. A label sticks only while the bottle is clamped and spinning, the glue roller runs and the glue is at least 150 °C; the length glued is kept on the bottle, so a broken label is visible to the audit.
+- **Label web:** 200 mm/s, one label 210 mm (1.05 s against `LabelTimeout` 5 s); `Label_Mark` is a timed 0.3 s pulse per label, so the PLC sees every edge although it stops the feed one tick late; the feed drive itself stops at the mark (registration stop, 2026-12-01), so that late tick never shortens the next label. A label sticks only while the bottle is clamped and spinning, the glue roller runs and the glue is at least 150 °C; the length glued is kept on the bottle, so a broken label is visible to the audit.
 - **Hot-melt tank:** first-order heater (300 °C, time constant 60 s) and room loss (600 s): 20 → 170 °C in about 48 s against `HeatTimeout` 120 s; cold glue blocks mix in by mass; `Glue_Low` below 1 kg.
 - **Faults:** torn web, bell stuck, gate jammed (cleared by hand), heater failed, heater stuck on, an empty roll, low glue, packer stopped.
 As built for the packer (`machines/packer.py`):

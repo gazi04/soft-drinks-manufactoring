@@ -8,6 +8,7 @@ OpenPLC program sets the outputs and this class is not used.
 Like the real loop, both controllers see the sensors of the previous tick.
 """
 
+import pytest
 from test_plant import WAIT_OUTFEED as FILLER_WAIT_OUTFEED
 from test_plant import TestController
 
@@ -177,6 +178,25 @@ def test_line_labels_every_bottle_and_the_packer_takes_them():
     assert not line.warnings(), line.warnings()
     assert {WARM_UP, WAIT_BOTTLE, CLAMP, WRAP, PRESS, UNCLAMP, DISCHARGE} <= set(line.labeler.steps_seen)
     assert lab.web.marks == 15  # one label per bottle, none wasted
+
+
+@pytest.mark.parametrize("dt", [0.1, 0.2, 0.22, 0.25, 0.29, 0.3])
+def test_late_ticks_give_no_broken_label(dt):
+    """Labeler test line, found 2026-11-23: with ticks of 0.22 / 0.29 / 0.3 s the web ran on past the mark
+    until the controller's next tick, and that run-on was taken from the next label (240 mm, then 180 mm:
+    "broken label"). Fixed 2026-12-01: the feed drive stops at the mark by itself (registration stop)."""
+    line = Line()
+    line.plant.supply.add(15)
+    line.plant.supply.per_min = 0
+    t = 0.0
+    while line.plant.packer_standin.taken < 15:
+        line.tick(dt=dt)
+        t += dt
+        assert t < 600, "15 bottles not labelled"
+    lab = line.plant.labeler
+    assert lab.discharged == lab.labelled == 15 and lab.web.marks == 15
+    broken = [w for w in line.warnings() if "broken label" in w]
+    assert not broken, broken
 
 
 def test_animation_words_follow_the_pocket_and_c3():
