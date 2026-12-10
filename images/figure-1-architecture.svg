@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="500" viewBox="0 0 960 500" font-family="Arial, 'Liberation Sans', Helvetica, sans-serif">
+  <!-- Figura 1. Arkitektura e sistemit: simulatori, pesë PLC-të dhe sistemi SCADA, të lidhura me Modbus TCP -->
+  <!-- Drawn for a 16.5 cm wide page: 1 px = ~0.5 pt, so 20 px text = ~10 pt -->
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+  <rect width="960" height="500" fill="#ffffff"/>
+
+  <!-- Top: simulator (the plant) -->
+  <rect x="2" y="2" width="956" height="104" rx="8" fill="#eaf2fb" stroke="#2b5c8a" stroke-width="2"/>
+  <text x="480" y="44" font-size="25" font-weight="bold" fill="#1a1a1a" text-anchor="middle">Simulatori në Python – fabrika virtuale</text>
+  <text x="480" y="80" font-size="19" fill="#333" text-anchor="middle">Makinat dhe shiritat transportues · kopjon sinjalet ndërmjet makinave</text>
+
+  <!-- Arrows simulator <-> PLCs -->
+  <g stroke="#444" stroke-width="2.5" marker-start="url(#arrow)" marker-end="url(#arrow)">
+    <line x1="90" y1="110" x2="90" y2="166"/>
+    <line x1="285" y1="110" x2="285" y2="166"/>
+    <line x1="480" y1="110" x2="480" y2="166"/>
+    <line x1="675" y1="110" x2="675" y2="166"/>
+    <line x1="870" y1="110" x2="870" y2="166"/>
+  </g>
+  <rect x="494" y="115" width="168" height="46" rx="23" fill="#ffffff" stroke="#888"/>
+  <text x="578" y="135" font-size="18" font-weight="bold" fill="#1a1a1a" text-anchor="middle">Modbus TCP</text>
+  <text x="578" y="155" font-size="14.5" fill="#333" text-anchor="middle">↓ sensorët  ↑ daljet</text>
+
+  <!-- Middle: five PLCs, in line order -->
+  <g fill="#fff4e0" stroke="#b26b00" stroke-width="2">
+    <rect x="2" y="170" width="176" height="124" rx="8"/>
+    <rect x="197" y="170" width="176" height="124" rx="8"/>
+    <rect x="392" y="170" width="176" height="124" rx="8"/>
+    <rect x="587" y="170" width="176" height="124" rx="8"/>
+    <rect x="782" y="170" width="176" height="124" rx="8"/>
+  </g>
+  <g font-size="19" font-weight="bold" fill="#1a1a1a" text-anchor="middle">
+    <text x="90" y="202">Makina</text>
+    <text x="90" y="225">e fryrjes</text>
+    <text x="285" y="202">Salla e shurupit</text>
+    <text x="285" y="225">dhe karbonatori</text>
+    <text x="480" y="202">Makina</text>
+    <text x="480" y="225">e mbushjes</text>
+    <text x="675" y="202">Makina</text>
+    <text x="675" y="225">e etiketimit</text>
+    <text x="870" y="202">Makina</text>
+    <text x="870" y="225">e paketimit</text>
+  </g>
+  <g font-size="17" fill="#333" text-anchor="middle">
+    <text x="90" y="256">PLC 1</text>
+    <text x="285" y="256">PLC 2</text>
+    <text x="480" y="256">PLC 3</text>
+    <text x="675" y="256">PLC 4</text>
+    <text x="870" y="256">PLC 5</text>
+  </g>
+  <g font-size="15" fill="#333" text-anchor="middle">
+    <text x="90" y="279">OpenPLC Runtime v4</text>
+    <text x="285" y="279">OpenPLC Runtime v4</text>
+    <text x="480" y="279">OpenPLC Runtime v4</text>
+    <text x="675" y="279">OpenPLC Runtime v4</text>
+    <text x="870" y="279">OpenPLC Runtime v4</text>
+  </g>
+
+  <!-- Arrows PLCs <-> FUXA -->
+  <g stroke="#444" stroke-width="2.5" marker-start="url(#arrow)" marker-end="url(#arrow)">
+    <line x1="90" y1="298" x2="90" y2="354"/>
+    <line x1="285" y1="298" x2="285" y2="354"/>
+    <line x1="480" y1="298" x2="480" y2="354"/>
+    <line x1="675" y1="298" x2="675" y2="354"/>
+    <line x1="870" y1="298" x2="870" y2="354"/>
+  </g>
+  <rect x="494" y="303" width="168" height="46" rx="23" fill="#ffffff" stroke="#888"/>
+  <text x="578" y="323" font-size="18" font-weight="bold" fill="#1a1a1a" text-anchor="middle">Modbus TCP</text>
+  <text x="578" y="343" font-size="14.5" fill="#333" text-anchor="middle">↑ komandat  ↓ gjendja</text>
+
+  <!-- Bottom: FUXA (SCADA) -->
+  <rect x="2" y="358" width="956" height="104" rx="8" fill="#e9f5ec" stroke="#2e7d4f" stroke-width="2"/>
+  <text x="480" y="400" font-size="25" font-weight="bold" fill="#1a1a1a" text-anchor="middle">FUXA – sistemi SCADA në shfletues</text>
+  <text x="480" y="436" font-size="19" fill="#333" text-anchor="middle">Pamja e linjës · një ekran për çdo makinë · alarmet · trendet</text>
+
+  <!-- Footnote -->
+  <text x="480" y="490" font-size="17" font-style="italic" fill="#555" text-anchor="middle">Simulatori dhe FUXA nuk komunikojnë drejtpërdrejt: çdo vendim kontrolli merret nga PLC-të.</text>
+</svg>

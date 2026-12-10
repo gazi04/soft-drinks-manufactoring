@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="620" viewBox="0 0 960 620" font-family="Arial, 'Liberation Sans', Helvetica, sans-serif">
+  <!-- Figura 2. Diagrami i gjendjeve të makinës së mbushjes (source: docs/filler/state-diagram.md) -->
+  <!-- Drawn for a 16.5 cm wide page: 1 px = ~0.5 pt, so 20 px text = ~10 pt -->
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+  <rect width="960" height="620" fill="#ffffff"/>
+
+  <!-- Steps -->
+  <g stroke-width="2">
+    <rect x="20" y="210" width="200" height="90" rx="10" fill="#eaf2fb" stroke="#2b5c8a"/>
+    <rect x="340" y="20" width="330" height="170" rx="10" fill="#fff4e0" stroke="#b26b00"/>
+    <rect x="340" y="360" width="330" height="140" rx="10" fill="#fff4e0" stroke="#b26b00"/>
+    <rect x="760" y="215" width="185" height="110" rx="10" fill="#fffbd6" stroke="#9a8400"/>
+    <rect x="20" y="420" width="220" height="110" rx="10" fill="#fde8e8" stroke="#b00020"/>
+  </g>
+  <g fill="#1a1a1a" text-anchor="middle">
+    <text x="120" y="248" font-size="21" font-weight="bold">0 IDLE</text>
+    <text x="120" y="277" font-size="17">në pritje</text>
+
+    <text x="505" y="52" font-size="21" font-weight="bold">10 WORK</text>
+    <text x="505" y="78" font-size="16" font-style="italic" fill="#444">stacionet punojnë njëkohësisht</text>
+    <text x="505" y="110" font-size="17">Shpëlarja: RinseValve, TON</text>
+    <text x="505" y="136" font-size="17">Mbushja: FillValve deri te niveli</text>
+    <text x="505" y="162" font-size="17">Kapakimi: CapMotor, TON</text>
+
+    <text x="505" y="392" font-size="21" font-weight="bold">20 INDEX</text>
+    <text x="505" y="424" font-size="17">IndexMotor ndezur</text>
+    <text x="505" y="450" font-size="17">DoorMotor: impuls TP (një shishe)</text>
+    <text x="505" y="476" font-size="17">S6 ↑ → numëruesi CTU +1</text>
+
+    <text x="852" y="250" font-size="18" font-weight="bold">15 WAIT_OUTFEED</text>
+    <text x="852" y="278" font-size="17">pret daljen (Blocked)</text>
+    <text x="852" y="304" font-size="17">daljet fikur</text>
+
+    <text x="130" y="455" font-size="21" font-weight="bold">900 FAULT</text>
+    <text x="130" y="484" font-size="17">të gjitha daljet fikur</text>
+    <text x="130" y="510" font-size="17">alarmi i mbajtur</text>
+  </g>
+
+  <!-- Transitions -->
+  <g stroke="#444" stroke-width="2.5" fill="none" marker-end="url(#arrow)">
+    <line x1="220" y1="225" x2="338" y2="92"/>
+    <line x1="450" y1="192" x2="450" y2="358"/>
+    <line x1="560" y1="358" x2="560" y2="192"/>
+    <line x1="672" y1="110" x2="842" y2="213"/>
+    <line x1="842" y1="327" x2="672" y2="430"/>
+    <line x1="338" y1="470" x2="242" y2="470"/>
+    <line x1="130" y1="418" x2="130" y2="302"/>
+  </g>
+  <g stroke="#444" stroke-width="2" stroke-dasharray="7,5" fill="none" marker-end="url(#arrow)">
+    <line x1="338" y1="160" x2="222" y2="252"/>
+    <line x1="338" y1="400" x2="222" y2="288"/>
+  </g>
+
+  <!-- Transition labels -->
+  <g font-size="17" fill="#1a1a1a">
+    <text x="256" y="146" text-anchor="end">Auto + Start,</text>
+    <text x="248" y="168" text-anchor="end">pa alarm</text>
+    <text x="296" y="236">Stop</text>
+    <text x="296" y="338">Stop</text>
+    <text x="440" y="262" text-anchor="end">punët gati,</text>
+    <text x="440" y="284" text-anchor="end">ka shishe,</text>
+    <text x="440" y="306" text-anchor="end">dalja e lirë</text>
+    <text x="572" y="262">S8 ↑ (shiriti</text>
+    <text x="572" y="284">lëvizi një</text>
+    <text x="572" y="306">stacion)</text>
+    <text x="770" y="132">punët gati,</text>
+    <text x="770" y="154">S5 dhe dalja plot</text>
+    <text x="772" y="392">dalja u lirua</text>
+    <text x="290" y="495" text-anchor="middle">timeout</text>
+    <text x="290" y="517" text-anchor="middle">nga çdo hap</text>
+    <text x="142" y="366">Reset</text>
+  </g>
+
+  <!-- Notes -->
+  <g font-size="16" font-style="italic" fill="#333">
+    <text x="20" y="572">Stop (vija me ndërprerje) pranohet vetëm në pikat e sigurta: në fund të WORK, në fund të INDEX dhe në WAIT_OUTFEED.</text>
+    <text x="20" y="600">E_Stop_OK = FALSE: të gjitha daljet fiken menjëherë; pas lirimit makina pret Reset dhe pastaj Start.</text>
+  </g>
+</svg>
