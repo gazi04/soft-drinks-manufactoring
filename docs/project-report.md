@@ -17,7 +17,7 @@ Goals of the project:
 - Give the operator one SCADA screen for the whole line, plus a detail screen per machine, with animated conveyors.
 - Cover every topic of the course syllabus somewhere in the project (section 10).
 
-The whole system runs on Linux with Docker: **OpenPLC Runtime v4** (one container per machine), the **Python simulator** (pymodbus) and **FUXA**. All parts talk over **Modbus TCP**.
+The whole system runs on Linux: **OpenPLC Runtime v4** (one Docker container per machine) and **FUXA** (one Docker container) start together with `docker compose up -d`; the **Python simulator** (pymodbus, Textual) runs on the host with `uv run simulator`. All parts talk over **Modbus TCP**.
 
 ## 2. Production process
 
@@ -73,7 +73,7 @@ Key design rules:
 - **The PLCs make every control decision.** The simulator only models physics and wiring; the HMI only displays values and passes on operator commands.
 - **One PLC project per machine.** Each machine can be developed, tested and demonstrated on its own, as on a real line.
 - **Same interface on every PLC.** All five use the same register layout (section 6.2), so the simulator and HMI code is written once and reused.
-- **One command starts everything.** `docker compose up` launches the five runtimes, the simulator and FUXA.
+- **Two commands start everything.** `docker compose up -d` launches the five runtimes and FUXA; `uv run simulator` (in `simulator/`) starts the plant on the host and connects to the PLCs through their host ports.
 
 ## 4. The machines: one PLC project per machine
 
@@ -263,7 +263,7 @@ All components talk over **Modbus TCP**. Each OpenPLC runtime is a Modbus server
 
 ### 6.1 Network layout
 
-All containers run on one Docker network and are started with one `docker compose up`. Inside the network every PLC listens on port 502 under its own service name. Different host ports are mapped only for debugging from the laptop.
+The six containers (five PLCs + FUXA) run on one Docker network (compose's default network) and are started with one `docker compose up -d`. Inside the network every PLC listens on port 502 under its own service name, and FUXA reaches each PLC by that name (`plc-labeler:502` …). The simulator is not a container: it runs on the host and reaches the PLCs through the host ports in the table (`simulator/config.py`). The test scripts and `hmi.py` use the same host ports.
 
 **Editor connection:** OpenPLC Editor v4 always connects to port **8443** (hard-coded, verified 2026-11-09 in Editor 4.3.3); only the device IP can be set in the project. So every PLC gets its own **loopback IP** on port 8443, like real PLCs on one network with the same port and different addresses. Loopback IP and host Modbus port follow the **order in which the machines are built** (decision 2026-11-16): the filler came first and keeps `127.0.0.1` (= `localhost`) and port 502, every later PLC gets the next `127.0.0.n` and port `502n`. The filler service may still be renamed from `openplc` to `plc-filler`; its addresses stay.
 
@@ -274,7 +274,7 @@ All containers run on one Docker network and are started with one `docker compos
 | `plc-filler` | PLC 3 | `plc-filler:502` | 502 | 127.0.0.1 (service today: `openplc`) |
 | `plc-labeler` | PLC 4 | `plc-labeler:502` | 5023 | 127.0.0.3 |
 | `plc-packer` | PLC 5 | `plc-packer:502` | 5024 | 127.0.0.4 |
-| `simulator` | Plant model | client only | – | – |
+| simulator (host process, not a container) | Plant model | client only, through the host ports | – | – |
 | `fuxa` | HMI / SCADA | client only | – | 1881 (web) |
 
 ### 6.2 Standard machine interface
@@ -537,6 +537,18 @@ The result looks clear at any refresh rate: bottles step along the belt, and the
 ### 8.5 Design guideline
 
 The screens follow **ISA-101 high-performance HMI** principles: grey background, muted equipment drawings, and strong colour only for abnormal states. Every value is shown with its unit. This keeps the operator's attention on problems instead of decoration.
+
+### 8.6 Setting up FUXA after cloning the repository
+
+FUXA's live data is not in git: `hmi/` (FUXA's `_appdata`, its SQLite project database) is git-ignored, and the Modbus driver and trend history live in the named Docker volumes `fuxa-plugins` and `fuxa-daq`. The project itself is versioned only as `docs/hmi/fuxa-project.json`. So after `git clone` + `docker compose up -d`, even with all five PLC programs uploaded and the simulator running, FUXA opens with an **empty project** (no screens, tags, alarms or header), and after an import alone every tag stays empty because the Modbus plugin is missing (issue I12). The line itself runs without FUXA, because FUXA only reads and writes PLC memory. Do this once on every new machine:
+
+1. **Install the Modbus plugin:** open `http://localhost:1881/editor` → Settings → Plugins → install `modbus-serial`. It is stored on the volume `fuxa-plugins` and survives container re-creation.
+2. **Import the project** (from the repository root; import replaces the whole project):
+   `curl -X POST -H 'Content-Type: application/json' --data @docs/hmi/fuxa-project.json http://localhost:1881/api/project`
+3. **Reload** `http://localhost:1881`: screens, 42 alarms, 18 trend charts and the five-machine header appear. The devices use the Compose service names (`openplc:502`, `plc-syrup-carb:502`, `plc-labeler:502`, `plc-packer:502`, `plc-blowmolder:502`), so no addresses need changing.
+4. **Check:** `(cd simulator && uv run python tests/demo_check.py)`. D4 must PASS for all five PLCs. If every link fails, the plugin is missing (step 1). If only one PLC shows "no link", its Modbus server is off: upload that program again from the Editor.
+
+The trend history starts empty (new `fuxa-daq` volume) and fills while the line runs.
 
 ## 9. Operating modes, safety and alarms
 
