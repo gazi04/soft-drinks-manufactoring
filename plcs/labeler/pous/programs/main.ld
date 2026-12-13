@@ -137,18 +137,6 @@ PROGRAM main
     Mot_Heater : FB_Motor; (* Motor instance: GlueHeater (run time = heater hours) *)
     Vlv_Clamp : FB_Valve; (* Valve instance: ClampValve (Master_Enable gate, cycles, open time) *)
     Vlv_Cutter : FB_Valve; (* Valve instance: Cutter *)
-    TP0 : TP;
-    Bottle_Ent : BOOL;
-    TP1 : TP;
-    FB_MOTOR0 : FB_Motor;
-    FB_MOTOR1 : FB_Motor;
-    FB_MOTOR2 : FB_Motor;
-    FB_MOTOR3 : FB_Motor;
-    FB_MOTOR4 : FB_Motor;
-    FB_MOTOR5 : FB_Motor;
-    FB_MOTOR6 : FB_Valve;
-    FB_MOTOR7 : FB_Motor;
-    FB_MOTOR8 : FB_Motor;
   END_VAR
 
 {

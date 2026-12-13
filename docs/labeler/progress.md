@@ -9,7 +9,7 @@ Labeler docs: `io-list.md`, `state-diagram.md`, `ladder-roadmap.md` (stages 0–
 Loose ends (2026-11-16):
 - Debugger check of stage 1 not reported yet: force `E_Stop_OK` FALSE → `Master_Enable` FALSE, release all forces.
 - The Editor keeps the project in memory: close the project before Claude edits `plcs/labeler/` files, reopen after.
-- 12 unused variables left over from Editor experiments (`TP0`, `TP1`, `Bottle_Ent`, `FB_MOTOR0`–`FB_MOTOR8`): referenced by no rung, remove when convenient.
+- ~~12 unused variables left over from Editor experiments (`TP0`, `TP1`, `Bottle_Ent`, `FB_MOTOR0`–`FB_MOTOR8`): referenced by no rung, remove when convenient.~~ Removed 2026-12-12 (see log).
 - Optional: the 9 FB instances sit 3 per rung (60–62, chained EN → ENO); the syrup room has one per rung, easier to comment and explain. Works as it is.
 
 ## Why the labeler next
@@ -138,3 +138,4 @@ None open; the answers are listed at the end of `io-list.md`.
 - 2026-11-24: new `tests/manual_label_cycle.py` (simulator + real labeler PLC, the script acts as a one-mouse HMI in Manual): C2 → Gate → click Bell → Feed + glue to the mark → Knife → Turntable 2 turns → click Bell → Pusher, 5/5. First try found `Alm_CommLost` latched from the script before (heartbeat stopped), so the script presses Reset first, as an operator would.
 - 2026-11-24: `test_hmi_tags.py` live 28/28 after the 10 min history window passed. Bell toggle complete.
 - 2026-12-01: late-tick short labels fixed in the simulator (no PLC change): the cause was the web's run-on past the registration mark until the next tick, taken from the next label (240 / 180 mm at 0.3 s ticks), not the test controller. `LabelWeb` now stops at the mark by itself (registration stop, re-armed when `LabelFeed` drops); `ROLL_TAIL_MM` / `tail_mm` removed (they only hid the run-on at the end of a roll). Unit tests: 16 new / tightened checks failed on the old web first, now 841 passed; live `manual_label_cycle.py` 5/5, `test_closed_loop_labeler.py` 6/6, `test_labeler_scenarios.py roll_empty glue_refill web_torn` 7/7, no "broken label" warning. HMI the same day: the Bell button sends a 300 ms pulse from a FUXA client script (I20, 5/5 fast clicks), manual buttons hide on a lost link (I19).
+- 2026-12-12: the 12 unused variables (`TP0`, `TP1`, `Bottle_Ent`, `FB_MOTOR0`–`FB_MOTOR8`) deleted from the VAR block of `main.ld` (12 lines, no rung changed; each name occurred only in its declaration). Compiled and uploaded by the user, `run_labeler.py --quick` 9 scripts, 188/188 passed. Found during the report review: Tabela 9 counts only the timers in use (13 TON, 2 TP), so the report needs no change.
