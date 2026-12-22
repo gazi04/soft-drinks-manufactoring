@@ -50,7 +50,7 @@ Placeholder notes in the template are in Albanian, headings in English.
   7. Petruzella (2017) – *Programmable logic controllers*, 5th ed., McGraw-Hill Education (confirmed by the user)
   8. Pymodbus Developers – documentation, version 3.16.1 (from `simulator/uv.lock`)
   9. Textualize – Textual documentation, version 8.2.8 (from `simulator/uv.lock`)
-  10. Vela (2026) – *Programimi në PLC: Ligjërata 1–12* (lectures)
+  10. Vela (2026) – *Programimi në PLC: Ligjërata 1–12* (lectures); **replaced 2026-12-22** by the lectures actually cited: 2026a Ligjërata 1 (30.04.2026), 2026b Ligjërata 6 (26.11.2026), 2026c Ligjërata 9 (17.12.2026); the .docx gives the year only, because the date printed on lecture 1 (April) is before the course started in October
 - 2026-12-02: **ISA-101 is not cited directly** (the standard is paid and was not read). The report says "following High Performance HMI principles (the basis of ISA-101)" and cites the PAS white paper.
 - 2026-12-02: **Textual** is cited only where the report describes the simulator's control panel (Methodology), not in the Literature review.
 - 2026-12-02: **Body text in Albanian** (user's decision).
@@ -65,7 +65,8 @@ Placeholder notes in the template are in Albanian, headings in English.
 - 2026-12-03: **Verified citations** (passage read in the PDF):
   - Petruzella, 2017, p. 2 (sec. 1.1): PLC = industrial-grade computer programmed to perform control functions; most widely used industrial process control technology; built for many I/O, extended temperatures, electrical noise, vibration and impact; a real-time system; first replaced relay logic, now also timing, counting, calculating, comparing, analog signals.
   - Petruzella, 2017, p. 6: the scan – the CPU reads the inputs, executes the program, updates all outputs, then diagnostics and communication; repeated continuously in run mode.
-  - Vela, 2026 (1.1 paragraph 3, the project task: a real industry scenario from raw material to finished product, with its PLC program): confirmed by the user against the course material, 2026-12-03 (lecture / slide not recorded).
+  - Vela, 2026 (1.1 paragraph 3, the project task: a real industry scenario from raw material to finished product, with its PLC program): confirmed by the user against the course material, 2026-12-03 (lecture / slide not recorded). **Citation removed 2026-12-22** (user decision): the task is not in lectures 1–9 or the syllabus; the sentence stays without a citation.
+  - Vela lecture citations added 2026-12-22 (yellow, read in the slides): 3.4 self-holding (2026b p. 9) and MCR (2026c pp. 19, 21); 4.5 weekly topics (2026a pp. 6–7), jump (2026c p. 17), combinational / sequential learning outcome (2026a p. 3)
 - 2026-12-03: **Technologies (OpenPLC, Docker, Python + pymodbus, Textual, FUXA, Modbus TCP) are described only in chapter 3**, not in 1.2 (user's decision).
 - 2026-12-03: **Chapter 1 trimmed** (user's decision): no figure in 1.2 (the architecture with OpenPLC, Docker, Ladder, Modbus goes to chapter 3; the "Sistemi ka tri shtresa" paragraph shortened to two sentences), **1.5 Scope and limitations removed** (scope → 5 Discussion, limitations → 5 Discussion + 6 Conclusion), an **opening paragraph** under "1 Introduction" before 1.1 (a chapter never starts directly with a subchapter).
 - 2026-12-03: **Readers may have no technical background; IMRaD builds the report step by step** (user's decision): the Introduction uses plain words, no internal names (C1–C3, %MW, Cmd, step numbers, tag names); a technical term is explained the first time it appears; the details come later (Methodology, Results).
@@ -275,6 +276,7 @@ Template check: topic = 1.1 + 1.2, goals and objectives = 1.3, significance = 1.
   - 2026-12-12: all seven web sources opened and live, every date set to December 12, 2026
 - [x] Before submitting: update the Table of Contents (right-click → Update Field)
   - 2026-12-12: `w:updateFields` set in settings.xml, Word asks to update all fields (ToC, Table of Figures, list of Tables, SEQ numbers) when the file is opened: answer Yes, then save; also the entries themselves were written 2026-12-12 from the LibreOffice layout (ToC with 4.1–4.5, 11 figures, 13 tables, bookmarks on every caption and on 4.1–4.5, page numbers iterated until stable), so the lists are correct even without an update
+  - 2026-12-22: the user edits in **TextMaker (FreeOffice)**, which breaks pages differently from LibreOffice (47 pages, not 50) and can update only the Table of Contents, not the lists of figures / tables. Page numbers of both lists rewritten from a PDF exported by TextMaker (58 / 58 entries in the three lists correct); redo them the same way after edits that move a figure or table
 - [x] Verify references: Petruzella in WorldCat, formats against apastyle.apa.org reference examples (ZoteroBib for a second opinion on the web and book entries)
   - 2026-12-12: the local copy has no copyright page; booksellers list ISBN 978-0-07-337384-3, McGraw-Hill, 2016 (one repository 2017): WorldCat (OCLC 920966776) lists "Fifth edition, McGraw-Hill Education, New York, NY, 2017": 2017 is the copyright year, the reference stays as written
 - [ ] Keep `literature/` out of git (not in `.gitignore` yet)
