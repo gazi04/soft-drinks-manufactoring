@@ -284,7 +284,7 @@ Template check: topic = 1.1 + 1.2, goals and objectives = 1.3, significance = 1.
 
 Ratings: 1 = 8/10, 2 = 8.5/10, 3 = 7.5/10, 4 = 8.5/10. Fixed the same day (backup `report-before-ch1-4-fixes-2026-12-12.docx`):
 - Kumar et al. (2016): 2.1 now says the title calls it a vending machine while the paper describes preparation, bottling and packaging (p. 78)
-- 3.1 last paragraph: Windows-only claims now cited (new, yellow): Factory I/O "Windows 7 SP1+ or higher" (Real Games, n.d., docs.factoryio.com/manual/system-requirements), CODESYS Development System V3 "Windows 8 / 10" (CODESYS GmbH, n.d., data sheet p. 2); ISPSoft's OS could not be verified (Delta page shows none), so the sentence now says the Delta PLCs were not used because the line had to be built without hardware (requirement 1)
+- 3.1 last paragraph: Windows-only claims now cited (new, yellow): Factory I/O "Windows 7 SP1+ or higher" (Real Games, n.d., docs.factoryio.com/manual/system-requirements), CODESYS Development System V3 "Windows 8 / 10" (CODESYS GmbH, n.d., data sheet p. 2); ISPSoft's OS could not be verified (Delta page shows none), so the sentence now says the Delta PLCs were not used because the line had to be built without hardware (requirement 1). **Removed 2026-12-22** (user decision): the whole paragraph (Factory I/O, CODESYS, Delta / ISPSoft) and the references Real Games and CODESYS GmbH are deleted from the .docx
 - Names: 1.2 defines "makina e etiketimit (etiketuesi)" / "makina e paketimit (paketuesi)"; Tabela 4 uses Etiketuesi / Paketuesi
 - Tabela 1 column "Vlera kryesore analoge" → "Madhësitë kryesore që maten"
 - Plain language in 3.4 / 3.7: forcing, signal conditioning, step decode, function blocks, bistable / edge detection, MCR, exit codes explained
