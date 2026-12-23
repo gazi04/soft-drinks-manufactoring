@@ -294,6 +294,12 @@ Ratings: 1 = 8/10, 2 = 8.5/10, 3 = 7.5/10, 4 = 8.5/10. Fixed the same day (backu
 - "( f. 1–2)" and "Harris ( 2021)" are PDF justification artefacts, the XML has no extra space
 - Modbus Organization, Kumar, Hollifield: no live official URL found (modbus.org/docs links 404, aijet.in redirects elsewhere, PAS paper not hosted), entries left without URL
 
+## Final citation check (2026-12-23)
+
+All 21 references and every in-text citation checked against the source text (13 PDFs, 3 lectures, 5 web pages; 7 DOIs against Crossref): every cited page holds its passage. Fixed in the .docx:
+- Pymodbus: `/en/latest/` now shows 4.0.0dev18, so the reference links the pinned `https://pymodbus.readthedocs.io/en/v3.16.1/`, retrieved December 23, 2026
+- 2.1 last paragraph and 2.4 first point: dosing by time holds for two of the three works (Kumar et al., Muralidharan et al.); Kiangala & Wang do not describe how the liquid is dosed
+
 ## Open questions
 
 - ~~Results order: per machine or per topic~~ – by result (2026-12-12).
