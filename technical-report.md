@@ -80,7 +80,8 @@ Placeholder notes in the template are in Albanian, headings in English.
 - 2026-12-12: **Results ordered by result, not per machine** (user's decision, closes the content-map question): the five machines share one method, so per-machine sections would repeat; the order follows chapter 3 (programs → tests → line → SCADA → objectives); the line working as a whole is the main result and gets its own subchapter; differences between the machines go into one table in 4.1.
 - 2026-12-12: **The course-topic table goes into 4.5 Arritja e objektivave**, not Discussion (user's decision): it is evidence that objective 6 of 1.3 was met; 4.5 maps all six objectives of 1.3 to where the report shows them. Discussion only comments on it (topics only mentioned, not used, and why).
 - 2026-12-12: **No text on how the ladder was programmed beyond 3.4** (user): chapter 4 shows results only; the scripted rungs of the packer and blow moulder are not mentioned in 3.4 (user: ignore it).
-- 2026-12-03: **Captions follow the template:** figure and table captions below the object, template caption style, visible label in Albanian ("Figura", "Tabela"), Word SEQ fields "Figure" / "Table" so a Table of Figures can list them.
+- 2026-12-03 (**table part replaced 2026-12-23**, see next entry): **Captions follow the template:** figure and table captions below the object, template caption style, visible label in Albanian ("Figura", "Tabela"), Word SEQ fields "Figure" / "Table" so a Table of Figures can list them.
+- 2026-12-23: **Table captions above the table, figure captions below the figure** (Prof. Vela, told to the user): all 14 table captions moved above their tables in the .docx, with "keep with next" so a caption stays on the page of its table. Caption style, numbering (SEQ fields) and figure captions unchanged. APA 7 itself puts figure captions above too; the professor's rule wins.
 
 ## Literature notes (chapter 2, read in full 2026-12-04)
 
