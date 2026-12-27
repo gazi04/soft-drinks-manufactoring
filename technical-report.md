@@ -234,7 +234,7 @@ Template check: topic = 1.1 + 1.2, goals and objectives = 1.3, significance = 1.
     - [x] 3.7 in the .docx 2026-12-09 (backup `report-before-3.7-2026-12-09.docx` in the session scratchpad): SIL in practice (Kampa & Michalski 2025 p. 36, PDF p. 2: SIL runs the controller code in simulation without physical hardware → early detection of logical errors, testing of control algorithms, behaviour in various operating scenarios); programs always run in OpenPLC Runtime, only the plant simulated; Tabela 8 (test levels: unit tests, ladder stage scripts, offline check, closed loop, 45 fault scenarios, SCADA tests, pre-demo check; caption SEQ "Table" stored 8); unit tests without PLC (local pymodbus server); stage scripts write sensors / commands, check outputs, PASS / FAIL, exit 0 / 1, one command per machine, quick variant (example: filler jam 5 s → FAULT, Start ignored, one Reset → IDLE); test rules (0.1 s after a step change, blocking sensor first, release forces; one-scan rules invisible over Modbus); offline check `tools/ladder` for the blow moulder incl. planted bugs, real PLC has the last word; closed loop (20 bottles, 2 packs, no audit warning, empty after Stop) + scenarios (alarm at the right time, outputs off, Reset refused while the cause lasts, restart); `test_hmi_tags.py` offline / live, browser checks, `demo_check.py`. No counts (chapter 4). **Chapter 3 complete.**
   - [ ] Review of chapters 1–3 (2026-12-11), findings (fixes 2026-12-12, backup `report-backup-before-review-fixes-2026-12-12.docx` in the session scratchpad, render checked); all counts and thresholds checked against the repo and correct:
     - [x] 3.1 ¶ "Sipas zhvilluesit të saj, ), OpenPLC Runtime v4 …": stray "), " (fixed by the user, seen 2026-12-12)
-    - [ ] Figura 2 (filler states): the caption names WAIT_OUTFEED as a Stop safe point, but there is no dashed Stop arrow 15 → 0 (`docs/filler/state-diagram.md` section 2); add it to `images/figure-2-filler-states.svg` and re-export
+    - [x] Figura 2 (filler states): the caption names WAIT_OUTFEED as a Stop safe point, but there is no dashed Stop arrow 15 → 0 (`docs/filler/state-diagram.md` section 2); add it to `images/figure-2-filler-states.svg` and re-export
       - [x] 2026-12-12: dashed Stop line from the top of 15 over WORK into the top of IDLE, label "Stop"; canvas 960 × 650 (viewBox from y = −30); PNG 1920 × 1300 replaces `word/media/image3.png` (rId10), height in the .docx 3838575 → 4024312 EMU
     - [x] Modbus client / server + port 502 told twice: 2026-12-12 kept in 3.2 (Modbus 2006 p. 2, 6); 3.1 keeps only "message protocol between devices, de facto standard since 1979" (Modbus 2012 p. 2) + "how the PLCs, simulator and FUXA use it: 3.2"
     - [x] Tabela 4 (2026-12-12: sentence after "…adresën 127.0.0.1." added): PLC 1–5 follow the line order, the addresses 127.0.0.1–5 the build order; one clause so "PLC 1 → .5" does not confuse
@@ -271,7 +271,7 @@ Template check: topic = 1.1 + 1.2, goals and objectives = 1.3, significance = 1.
 - [x] Figures and tables captioned, Table of Figures and Tables inserted (the template's two lists are placeholder text "No table of figures entries found.", not fields: References → Insert Table of Figures, once for "Figure", once for "Table")
   - 2026-12-03: Figura 1 and its caption removed from 1.2 again (user: the architecture belongs in chapter 3); Tabela 1 stays. Earlier note: "Figura 1. Arkitektura e sistemit: simulatori, pesë PLC-të dhe FUXA, të lidhura me Modbus TCP" (below the figure), "Tabela 1. Makinat e linjës" (below the table, as in the template); Word captions with SEQ fields "Figure" / "Table"; the figure was made inline (it floated at a fixed page position). Rendered 2026-12-03 (LibreOffice installed; render: `soffice --headless --convert-to pdf` in the scratchpad, then `pdftoppm`).
   - Architecture figure for chapter 3: `images/figure-1-architecture.svg`, drawn 2026-12-03, redrawn 2026-12-09 for the full 16.5 cm text width (960 × 500 px, text ~8–12 pt; ports and C1–C3 removed, layer column dropped), in the .docx as Figura 1 in 3.2 (Albanian labels; PNG: `rsvg-convert -z 2 images/figure-1-architecture.svg -o images/figure-1-architecture.png`)
-- [ ] HMI screenshots per screen (`docs/hmi/screenshots/`, HMI stage 7.3, not taken yet)
+- [x] HMI screenshots per screen (`images/result/`), complete 2026-12-27: `fuxa-filler.png`, `fuxa-syruproom.png`, `fuxa-labeler.png`, `fuxa-packer.png`, `fuxa-blowmoulder.png` (`fuxa-syrup.png` is a Trends page); the last four are for the presentation, not in the report
 - [x] ~~Write the FUXA setup steps for someone who clones the GitHub repository~~ dropped 2026-12-13 (user: "ignore this decision completely"): not in the report
 - [x] Before submitting: set the "Retrieved …" date of the four web sources to the day they were last opened
   - 2026-12-12: all seven web sources opened and live, every date set to December 12, 2026
@@ -280,7 +280,7 @@ Template check: topic = 1.1 + 1.2, goals and objectives = 1.3, significance = 1.
   - 2026-12-22: the user edits in **TextMaker (FreeOffice)**, which breaks pages differently from LibreOffice (47 pages, not 50) and can update only the Table of Contents, not the lists of figures / tables. Page numbers of both lists rewritten from a PDF exported by TextMaker (58 / 58 entries in the three lists correct); redo them the same way after edits that move a figure or table
 - [x] Verify references: Petruzella in WorldCat, formats against apastyle.apa.org reference examples (ZoteroBib for a second opinion on the web and book entries)
   - 2026-12-12: the local copy has no copyright page; booksellers list ISBN 978-0-07-337384-3, McGraw-Hill, 2016 (one repository 2017): WorldCat (OCLC 920966776) lists "Fifth edition, McGraw-Hill Education, New York, NY, 2017": 2017 is the copyright year, the reference stays as written
-- [ ] Keep `literature/` out of git (not in `.gitignore` yet)
+- [x] Keep `literature/` out of git (in `.gitignore`)
 - [ ] Presentation (separate from the report)
 
 ## Review of chapters 1–4 (2026-12-12)
@@ -300,6 +300,120 @@ Ratings: 1 = 8/10, 2 = 8.5/10, 3 = 7.5/10, 4 = 8.5/10. Fixed the same day (backu
 All 21 references and every in-text citation checked against the source text (13 PDFs, 3 lectures, 5 web pages; 7 DOIs against Crossref): every cited page holds its passage. Fixed in the .docx:
 - Pymodbus: `/en/latest/` now shows 4.0.0dev18, so the reference links the pinned `https://pymodbus.readthedocs.io/en/v3.16.1/`, retrieved December 23, 2026
 - 2.1 last paragraph and 2.4 first point: dosing by time holds for two of the three works (Kumar et al., Muralidharan et al.); Kiangala & Wang do not describe how the liquid is dosed
+
+## Chapter 1 review (2026-12-24)
+
+The existing Petruzella citations in 1.1 (f. 2, f. 6) checked again: correct. Five changes approved by the user and written into the .docx (new citations yellow, each passage read in the PDF; backup `report-before-ch1-2026-12-24.docx` in the session scratchpad):
+- 1.1 new paragraph after the PLC paragraph: PLC communication for supervisory control, data gathering, monitoring (Petruzella, 2017, f. 3); SCADA spelled out and explained (own wording, no citation)
+- 1.1 last paragraph: testing on the real object carries the risk of errors, downtime, hardware failure (Kampa & Michalski, 2025, f. 36)
+- 1.3 objective 2: ladder resembles relay schematics and is among the most popular PLC languages (Petruzella, 2017, f. 7)
+- 1.4 last paragraph: real commissioning alone is expensive and slow, a virtual model finds faults without the real plant (Lee & Park, 2014, f. 213); virtual 100 %, physical prototype first had colour sensor problems (Kampa & Michalski, 2025, f. 38–39); "pa kosto" and "zvogëlon ndjeshëm" softened
+
+Suggested, not applied: soften "nuk mund të punojnë pa automatizim" (1.1) and "secila makinë vjen nga furnitori" (1.2), split the last sentence of 1.1 ¶ on the task, link "pije freskuese" to "pije të gazuara", shorten objective 3, opening paragraph names only chapter 3.
+
+## Chapter 2 review (2026-12-24)
+
+All 8 papers read again on the cited pages: every page and section reference is correct; three sentences said more than their source. Approved by the user and written into the .docx (new citations yellow; backup `report-before-ch2-2026-12-24.docx` in the session scratchpad):
+- 2.2: changing a commercial PLC "nuk është e mundur" → "është e vështirë" (Alves et al. 2017, f. 1 "challenging"), plus f. 2 (security can be embedded in the PLC only if its source code is available); last sentence added: the papers describe OpenPLC of 2014 and 2017, the project uses Runtime v4 (3.1)
+- 2.3: trial and error is "one way" to test PLC code, not "often"; Mykoniatis & Harris compared the average total time in the system, not processing times
+- 2.4: the "four differences" replaced: the features exist separately in the reviewed works (own PLC per station, open-source tools, SIL), the project's contribution is the combination in one drinks line; paragraph split into four
+- Chapter opening + 2.4: SCADA in two of the three works of 2.1 (Muralidharan et al. describe none); 2.1 heading kept
+- Tabela 2: new row Alves et al. (2014); one sentence why Lee & Park (2014) is not in the table (survey)
+- 1.4: sorting-line example removed again (repeated 2.3), its citation kept (Kampa & Michalski, 2025, f. 38–39)
+
+Suggested, not applied: cite Kiangala & Wang f. 728 for "faults not controlled" (2.1), name the gap that no paper covers blowing or labelling (2.1), "Jo" → "Nuk përmendet" for Muralidharan in Tabela 2, move the Alves et al. (2014, f. 585) citation to the first sentence of 2.2, "75%" → "75 %".
+
+## Chapter 3 review (2026-12-24)
+
+Every citation checked again against its source (IEC, both Modbus documents, PAS white paper, Petruzella, Lee & Park, Kampa & Michalski, Vela L6 / L9, five web pages): all correct. Approved by the user and written into the .docx (new citations yellow; backup `report-before-ch3-2026-12-24.docx` in the session scratchpad):
+- Figura 2: note said Reset + Start after an E-stop, now only Start (as in 3.4 and the tests); `images/figure-2-filler-states.svg` / `.png` and the picture in the .docx replaced
+- 3.3: the "broken wire reads FALSE = safe stop" sentence now follows the handshake signals; for the full sensors a broken wire means "not full" (unsafe), named with the usual remedy (sensor that gives a signal when the belt is free)
+- 3.2 + Tabela 14 row 2: two clients on their own connections; only one of two simultaneous requests is answered on the same connection
+- 3.6: two more departures from the HMI guideline: alarm colours used for Starved / Blocked (Hollifield & Perez, 2012, f. 9), commands on the level 1 screen (f. 16); 5.3 no longer says "two departures"
+- 3.5: "disa orë" -> about two hours (1 180 bottles at 9 per minute)
+
+Suggested, not applied: one term each for spirale / coil and rezervuar akumulues / tampon, cite lecture 8 for TON / TOF / CTU (new reference), split the two long paragraphs of 3.4, source for the Docker explanation.
+
+**Open:** one page more since this edit (LibreOffice 50 -> 51, everything from 3.6 on moved by one): redo the page numbers of the three lists from a TextMaker PDF before submitting.
+
+## Chapter 4 review (2026-12-24)
+
+Citations (Vela, 2026a, f. 3, f. 6–7; 2026c, f. 17) checked again: all correct. Tabela 9 / 10 / 11, the throughput, the fault delays and 102.1 °C checked against `main.ld` and the logs. Not traced to raw test output: 6.05 / 7.01 bar and the 0.1 s of the emergency stop. Approved by the user and written into the .docx (backup `report-before-ch4-2026-12-24.docx` in the session scratchpad):
+- 4.3 fault: C2 is driven by the labeler and stops with its FAULT; the next bottle stays under the full sensor, so the filler is Blocked with only two bottles on the belt (as Figura 8 shows); the fault lasted ~86 s, after 2 min the blocked-outfeed warning would come
+- 4.3 Figura 6: only C1 has bottles in the picture; the other two belts are empty because the labeler and packer are faster than the filler
+- 4.1: 35 bar is the value to reach, the pressure rises to ~39 bar in HOLD (regulator; Figura 11)
+- 4.4 Figura 11: lamps at 0 between two preforms
+- 4.5: Tabela 13 now has weeks I, II, V and XII too (XIV–XV = review and exam, said in the text); MCR / sequencer: no instruction in the Ladder Diagram language, SFC named; 5.1 matched
+
+Suggested, not applied: shorten the two failure bullets of 4.2 (overlap with 5.2); light-theme Editor screenshots for Figura 3–5.
+
+**Open:** one page more again (LibreOffice 51 -> 52, chapter 5 onwards moved by one): included in the page-number task of the chapter 3 review.
+
+## Chapter 5 review (2026-12-25)
+
+Citations checked again against the sources (Lee & Park f. 213; Kumar et al. f. 80; Muralidharan et al. f. 5; Kampa & Michalski f. 38–39; Alves et al. 2017 f. 5): all correct. Approved by the user and written into the .docx (new citations yellow; backup `report-before-ch5-2026-12-25.docx` in the session scratchpad, which can be emptied: the Chapter 1–4 backups are already gone):
+- 5.3: new limitation, the emergency stop is only simulated (a real line needs its own safety circuit, independent of PLC, program and network); no source, general engineering knowledge
+- 5.3 security: ufw does not protect ports published by Docker (new reference Docker, n.d., page opened and checked 2026-12-25); FUXA opens without a password (from `hmi/settings.js`, `secureEnabled` commented out; confirmed by the user on the running FUXA 2026-12-25)
+- 5.3: the full sensors would need fail-safe wiring (points to 3.3)
+- 5.1: fill accuracy measured, 259 of 260 bottles 500–510 ml, one 476 ml when the drink ran out (`run-20261212-172639.log`); replaces "exact even when the flow changes" (never tested); "garantohen", "pothuajse të gjitha temat"
+- 4.2 + Tabela 14: lost FUXA writes 1–3 % (2/140, 3/140, 10/300) instead of 1–2 %
+- 5.2 first ¶: says what is new compared with 4.2 (cause and lesson)
+
+Suggested, not applied: test whether the I16 fix also solves problem 3 (several writes per click); the result could change 5.2, 5.3 and 6.2.
+
+Length unchanged in LibreOffice (52 pages).
+
+## Chapter 6 review (2026-12-25)
+
+Citation (Alves et al., 2017, f. 6) checked again: correct. Approved by the user and written into the .docx (backup `report-before-ch6-2026-12-25.docx` in the session scratchpad):
+- **Term:** "PLC reale" now only means a physical PLC (2.3, 3.2); the project's own PLCs are "PLC-të në OpenPLC Runtime" (Abstract, Tabela 8, 3.7, 4.2, 4.3, 6.1), so SIL is not mistaken for HIL
+- 6.2: ordered by importance (security, fill check + reject station, shared Start / Stop, sensors, maintenance counters); the intro says why real hardware and the E-stop safety circuit are not in the list (possible only with a physical line; keeps the decision of 2026-12-13)
+- 6.2: FUXA login added to security, fail-safe full sensors added to the sensors item, new closing sentence (the virtual line as a tool for learning and testing)
+- "kryesisht në Ladder Diagram" -> "në Ladder Diagram" in 6.1 and the Abstract (all five projects contain only Ladder); 1.3 keeps it (the plan)
+- Abstract: "no bottle lost" named for the labeler fault only
+
+**Open before submitting:**
+- [x] FUXA really opens without a password (5.3 and 6.2 depend on it): confirmed by the user on the running FUXA 2026-12-25
+- [x] test whether the I16 fix also solves problem 3: yes, 2026-12-27 (section below)
+- [x] page numbers of the contents and the lists of figures / tables, from a TextMaker PDF (2026-12-27: 35 of 58 were off, mostly by one page; now 58/58, 47 pages)
+- [x] remove the yellow highlights (2026-12-27)
+
+## Style review of chapters 1 and 2 (2026-12-26)
+
+Wording only (repetition, formulaic phrases, vague claims); approved by the user and written into the .docx. No citation added; sources not read again. Backup `report-before-deslop-ch1-2-2026-12-26.docx` in the session scratchpad.
+- 1.1: "zakonisht automatizohen" instead of "nuk mund të punojnë pa automatizim"; "shumicën e temave" as in 1.3 (was "pothuajse të gjitha")
+- 1.2: "makinat shpesh vijnë nga furnitori"; the simulator is no longer introduced a second time
+- 1.3: objective 3 points to the signals in 1.2 instead of repeating them
+- 1.4: opening sentence and the three "Nga ana ..." openings removed; industrial paragraph rewritten; the simulator sentence that repeated 1.1 removed
+- 2.1: first sentence removed; last sentence now points to 2.3 (testing) and 2.4 (faults)
+- 2.2: ATmega2560 / LDmicro details and the repeated reason why commercial PLCs are closed removed
+- 2.4: opening summary shortened, contribution stated once, SIL paragraph gives the reason first
+- Percentages in 2.3 with a space ("75 %")
+
+## Style review of chapters 3 to 6 (2026-12-26)
+
+Wording only, same method as chapters 1 and 2; written into the .docx. No citation or measured value removed; sources not read again. Backup `report-before-deslop-ch3-6-2026-12-26.docx` in the session scratchpad.
+- 3 and 6: opening paragraphs shortened, subchapters named by number; 3.1 and 5.1 without "Së pari / Së dyti ..."
+- 3.2-3.6: repeated statements kept once (the simulator makes no decisions, FUXA and the simulator never talk directly, wires on a real line); explanations of sensor / actuator / terminal removed from 3.5
+- 3.4: the two long paragraphs split (before "Ndalesa emergjente, përkundrazi" and "Alarmi mbahet me")
+- 3.7: "PLC-të e tjera reale" -> "në OpenPLC Runtime" (missed in the term decision of 2026-12-25); the SIL definition points to 2.3 instead of repeating it
+- 4: the 150 FUXA writes are named twice instead of three times; the lesson about the one-scan delay stays only in 5.1
+- 5.1: fault reaction in the works of 2.1 is "not described in detail" (was "not described"), as in 2.1; "shkon përtej" -> "dallon"
+- 6: the original plan of two machines stays only in 5.1; the closing paragraph is one sentence
+- Terms: pako (not paketë), rezervuar tampon (not akumulues), spirale SET / RESET (not coil-in)
+
+LibreOffice counts 51 pages (52 before the style reviews), TextMaker 47; page numbers redone 2026-12-27.
+
+## Shared Start / Stop: problem 3 tested (2026-12-27)
+
+The I16 fix also solves I13 (`docs/hmi/roadmap.md`, I13): 400 simulated clicks, 0 of 1 700 writes lost. Written into the .docx (backup `report-before-i13-2026-12-27.docx` in the session scratchpad):
+- 3.6 and 5.3: the shared Start / Stop was not built because of problem 3, which is now shown to be solved
+- Tabela 14 row 3: the test and its result; the lesson is now "test again after a fix whether the limit still holds"
+- 6.2: a button in FUXA instead of "first test whether ..."; still to be tested with commands and the line running
+
+3.7: the unit tests take "më pak se dy minuta" (was "vetëm disa sekonda"; 860 tests, 105 s on 2026-12-27).
+
+After any later edit that moves a page, check the page numbers of the three lists again with a TextMaker PDF.
 
 ## Open questions
 
