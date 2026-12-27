@@ -117,15 +117,17 @@ def d1_containers() -> bool:
     return True
 
 
-def d2_program(rt: Runtime) -> None:
+def d2_program(rt: Runtime) -> bool:
+    """True when a program is there and its Modbus server is enabled (also used by tools/upload_plcs.py)."""
     name = f"D2 {rt.label} program"
-    upload = f"OpenPLC Editor: open `{rt.project}`, device `{rt.editor_ip}`, compile and upload"
+    upload = (f"`uv run python ../tools/upload_plcs.py {rt.label}`, or OpenPLC Editor: open `{rt.project}`, "
+              f"device `{rt.editor_ip}`, compile and upload")
     # one exec: the program file, then the enabled flag (3rd field) of the modbus_slave line in plugins.conf
     out = compose("exec", "-T", rt.service, "sh", "-c",
                   "ls /workdir/build/libplc_*.so; grep '^modbus_slave,' /workdir/plugins.conf | cut -d, -f3")
     if out is None:
         report("WARN", name, "skipped (no docker)")
-        return
+        return False
     lines = out.stdout.split()
     program = next((Path(l).name for l in lines if "libplc_" in l), None)
     if program is None:
@@ -135,6 +137,8 @@ def d2_program(rt: Runtime) -> None:
                f"re-creation; the program still runs) – {upload} once more")
     else:
         report("PASS", name, f"{program}, Modbus server enabled")
+        return True
+    return False
 
 
 def d3_plc(rt: Runtime) -> ModbusTcpClient | None:

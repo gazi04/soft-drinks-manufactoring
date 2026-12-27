@@ -20,7 +20,7 @@ What was checked when:
 ## 1. Before the presentation (15 min before)
 
 1. Start the stack (repo root): `docker compose up -d`
-2. Pre-demo check: `cd simulator && uv run python tests/demo_check.py`. If D2 says *Modbus server is OFF* or *no compiled program* (after a container re-creation or a laptop suspend): OpenPLC Editor, upload `plcs/filler` (device `localhost`), `plcs/syrup` (device `127.0.0.2`), `plcs/labeler` (device `127.0.0.3`), `plcs/packer` (device `127.0.0.4`) and `plcs/blowmoulder` (device `127.0.0.5`). After a suspend (SAFE MODE) it is all five.
+2. Pre-demo check: `cd simulator && uv run python tests/demo_check.py`. If D2 says *Modbus server is OFF* or *no compiled program* (after a container re-creation or a laptop suspend): close the Editor and the simulator, then run `uv run python ../tools/upload_plcs.py --missing` in the same folder (asks for the runtime logins, uploads only the PLCs that need it). After a suspend (SAFE MODE) it is all five: the same command without `--missing`. By hand instead: OpenPLC Editor, upload `plcs/filler` (device `localhost`), `plcs/syrup` (device `127.0.0.2`), `plcs/labeler` (device `127.0.0.3`), `plcs/packer` (device `127.0.0.4`) and `plcs/blowmoulder` (device `127.0.0.5`).
 3. Start the simulator with its panel: `cd simulator && uv run simulator` (drives all five PLCs; the blow moulder makes the bottles on C1).
 4. FUXA **Alarms**: **Ack** every row, then **Reset** once per machine (picker *Filler*, *Syrup*, *Labeler*, *Packer*, *Moulder* in row 2, **Reset** each). A fresh simulator start always leaves `Alm_CommLost` latched on **all five** machines. One Reset per machine is enough, also after a FAULT.
 5. `uv run python tests/demo_check.py` again → **0 FAIL** (a WARN tells you the fix).
@@ -88,6 +88,6 @@ Spare scenarios if there are questions:
 | Machine stays red after Reset (other cases) | The cause is still there (panel switch ON: E-stop, a syrup, labeler or packer fault, fill flow < 50, glue still ≥ 200 °C, oven still ≥ 230 °C): fix it in the panel, then Reset + Start. |
 | Syrup room yellow (Starved), yellow warning *Low syrup* | The syrup tank is empty (each batch takes 90 L; rehearsal: after 22 min of running): tab `2 Syrup room`, **Deliver syrup L** `500` → **Add**; it continues by itself. |
 | A click in FUXA did nothing | Rare since 2026-12-01 (I16 fixed: one request per PLC at a time). Check the header (state, mode, *PLC LOST*); the manual buttons show only in Manual and with a PLC link. |
-| Header: *PLC LOST* on a machine chip, grey *no link* E-stop segment | `uv run python tests/demo_check.py`: D2 *Modbus server OFF* → upload that PLC from the Editor; container down → `docker compose up -d`. |
+| Header: *PLC LOST* on a machine chip, grey *no link* E-stop segment | `uv run python tests/demo_check.py`: D2 *Modbus server OFF* → stop the simulator, `uv run python ../tools/upload_plcs.py --missing` (or upload that PLC from the Editor); container down → `docker compose up -d`. |
 | Trends empty | No data yet (wait one batch) or the page was opened before FUXA reconnected: reload the page. |
 | Anything else | Stop the simulator (`q`, after **Stop** for the syrup room at the end of a batch), run `tests/demo_check.py`, follow the printed fix, start again from section 1 step 3. |

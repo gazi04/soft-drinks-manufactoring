@@ -13,6 +13,18 @@ uv sync
 
 Both PLCs must run in their OpenPLC runtimes (`docker compose up -d` in the repo root): the filler on Modbus `127.0.0.1:502`, the syrup room on `127.0.0.1:5022` (`mx_bits` = 64 in both projects). Release all debugger forces first. Without the syrup room runtime use `--filler-only`. The labeler (`127.0.0.1:5023`) is the third PLC and part of the default: it drives C2, so it must be in Auto and started (`tests/hmi.py --labeler auto reset start`), otherwise C2 stands and the filler blocks; `--no-labeler` keeps the old labeler stand-in. The packer (`127.0.0.1:5024`) is the fourth PLC, also part of the default: it drives C3, so it must be in Auto and started (from FUXA's header, row 2: Packer, or with `tests/hmi.py --packer auto reset start`), otherwise C3 fills and the labeler blocks; `--no-packer` keeps the packer stand-in. The blow moulder (`127.0.0.1:5025`) is the fifth PLC, also part of the default: it makes the bottles on C1 from preforms, so it must be in Auto and started (from FUXA's header, row 2: Moulder, since HMI B2, or with `tests/hmi.py --blowmoulder auto reset start`), otherwise no bottle reaches the filler (Starved); `--no-blowmoulder` keeps the old bottle supply (30 bottles/min, `--rate` / `--add` only with it).
 
+## Upload the PLC programs
+
+After a container was re-created (`docker compose down` / `up`, a changed compose file) the PLC program still runs, but its Modbus server is off until the next upload. One command repairs that:
+
+```bash
+uv run python ../tools/upload_plcs.py --missing     # only the PLCs that need it
+uv run python ../tools/upload_plcs.py filler syrup  # chosen PLCs (no name = all five)
+uv run python ../tools/upload_plcs.py --dry-run     # only build, nothing is sent
+```
+
+It uses `openplc-cli`, the command line that the OpenPLC Editor installs, so it does the same as the button "Build & Upload". Close the Editor and the simulator first. The script starts the containers, asks for the login of each runtime (used for this run only, never stored), uploads one PLC after the other, and checks that each program runs and answers on Modbus. The build messages are in `logs/upload-<machine>.log`.
+
 ## Run
 
 ```bash

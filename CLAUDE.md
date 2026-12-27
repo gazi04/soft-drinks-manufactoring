@@ -25,8 +25,9 @@ docker compose up -d          # filler: editor 127.0.0.1:8443, Modbus 502; syrup
 docker compose logs -f openplc
 # The PLC program (libplc_*.so) lives in the build volume (openplc-build / syrup-build) and starts by itself at boot: stop/start/restart
 # keep everything. A container RE-CREATION (compose change, down/up, new image) keeps the program but resets /workdir/plugins.conf
-# (container layer): the program runs, the Modbus server is OFF, port drops every connection -> upload once more from the Editor.
+# (container layer): the program runs, the Modbus server is OFF, port drops every connection -> upload once more: tools/upload_plcs.py (below) or the Editor.
 # A deliberate runtime update (new image digest) also needs `docker volume rm <project>_openplc-build` + upload.
+(cd simulator && uv run python ../tools/upload_plcs.py)  # build + upload + start + verify the PLC programs via the Editor's `openplc-cli` (names to pick some; --missing = only PLCs without a program or with Modbus off; --dry-run = build only). Run it in your own terminal: it asks for each runtime's login (never stored); Editor and simulator closed. Logs: simulator/logs/upload-<machine>.log
 (cd simulator && uv run python tests/demo_check.py)  # before every demo: containers, per PLC (filler + syrup room + labeler + packer + blow moulder): program present + Modbus server enabled + answering, FUXA linked to all five PLCs (the blow moulder since HMI B7), simulator lock per PLC (names the start option that left PLCs out), mode/alarms; FUXA current screens (read only, prints the fix)
 
 # Simulator (uv project, Python 3.13, pymodbus)
