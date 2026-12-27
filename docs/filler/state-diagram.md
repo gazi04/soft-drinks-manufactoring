@@ -58,7 +58,7 @@ Steps are numbered so a step can be inserted later without renumbering.
                                               otherwise
 
    From ANY step:  timeout (index jam / no level rise) ─► 900 FAULT (all off, alarm latched) ─► Reset ─► 0 IDLE
-                   E_Stop_OK = FALSE                   ─► master enable off, all off          ─► Reset ─► 0 IDLE
+                   E_Stop_OK = FALSE                   ─► master enable off, all off          ─► 0 IDLE (no Reset; release + Start)
 ```
 
 ## Step table

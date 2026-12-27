@@ -81,6 +81,6 @@
   <!-- Notes -->
   <g font-size="16" font-style="italic" fill="#333">
     <text x="20" y="572">Stop (vija me ndërprerje) pranohet vetëm në pikat e sigurta: në fund të WORK, në fund të INDEX dhe në WAIT_OUTFEED.</text>
-    <text x="20" y="600">E_Stop_OK = FALSE: të gjitha daljet fiken menjëherë; pas lirimit makina pret Reset dhe pastaj Start.</text>
+    <text x="20" y="600">E_Stop_OK = FALSE: të gjitha daljet fiken menjëherë; pas lirimit makina pret vetëm Start (Reset-i nuk nevojitet).</text>
   </g>
 </svg>
