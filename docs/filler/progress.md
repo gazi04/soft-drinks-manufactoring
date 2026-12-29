@@ -4,12 +4,12 @@ Rinser, filler and capper (monobloc). First machine of the line to be built end 
 Design reference: `docs/project-report.md` sections 4.3 (machine), 5 (line integration), 6.2 (register layout), 9 (modes/alarms).
 Filler docs: `io-list.md`, `state-diagram.md`, `ladder-roadmap.md` (stages for the ladder program).
 
-**Current step (2026-11-29):** the filler is complete and runs in the five-machine line (rehearsed 2026-11-28). Left: FUXA stage 7 wrap-up item 7.6 (final docs and export; 7.4 / I16 done 2026-12-01), and the open manual interlocks below. Earlier: 3 – FUXA HMI, stage 7 (`docs/hmi/roadmap.md`). Ladder (phase 1) and simulator (phase 2, stages 0–9) are done for the filler (2026-11-03).
+**Current step (2026-11-29):** the filler is complete and runs in the five-machine line (rehearsed 2026-11-28). Nothing left: manual interlocks done 2026-11-29, 7.4 / I16 done 2026-12-01, 7.6 (final docs and export) done 2026-12-27. Earlier: 3 – FUXA HMI, stage 7 (`docs/hmi/roadmap.md`). Ladder (phase 1) and simulator (phase 2, stages 0–9) are done for the filler (2026-11-03).
 - **Ladder** (phase 1): functionally complete, stages 0–8, 8 test scripts / 157 checks (`ladder-roadmap.md`), cleaned up.
 - **Simulator** (phase 2): complete for the filler – physics, Modbus link, tick loop, command queue + fault scenarios, Textual control panel, HMI animation words %MW70–75, plant lock (one writer per PLC). 149 unit tests; against the real PLC `test_link.py --restart` 6/6, `test_closed_loop.py` 5/5, `test_scenarios.py --quick` 9/9.
-- **HMI** (phase 3): FUXA stages 0–6 done – Line overview (start page), Filler screen, Alarms (+ history), Trends (DAQ history, 2026-11-04), Tags, header with commands on every view (`docs/hmi/roadmap.md`). I3 jog watchdog in the ladder and uploaded (2026-11-03). Open: stage 7 wrap-up; HMI issue I16 (≈1–2 % of FUXA writes time out, older than stage 6). Pre-demo check `simulator/tests/demo_check.py`.
+- **HMI** (phase 3): FUXA stages 0–7 done – Line overview (start page), Filler screen, Alarms (+ history), Trends (DAQ history, 2026-11-04), Tags, header with commands on every view (`docs/hmi/roadmap.md`). I3 jog watchdog in the ladder and uploaded (2026-11-03). HMI issue I16 (≈1–2 % of FUXA writes timed out) fixed 2026-12-01. Pre-demo check `simulator/tests/demo_check.py`.
 - **Scope decided** (2026-11-09, option B): filler + syrup room committed, the other machines are stretch goals (`docs/scope-options.md`). The syrup room has its own progress file, `docs/syrup/progress.md`.
-- **Next:** FUXA 7.6 final export; screenshots for the report. (Manual interlocks for door and fill: done 2026-11-29.)
+- **Next:** nothing open. FUXA 7.6 and the screenshots done 2026-12-27. (Manual interlocks for door and fill: done 2026-11-29.)
 
 ## Why the filler first
 
@@ -76,7 +76,7 @@ Stages, tasks, tests and open issues: `docs/hmi/roadmap.md`.
 - [x] **Upload the PLC program once** (the runtime container was re-created for the `openplc-build` volume, I14) – together with the jog watchdog ladder change
 - [x] Jog watchdog ladder change (HMI issue I3) – guide `ladder-roadmap.md` "Change: jog watchdog"; `tests/test_jog_watchdog.py` 9/9, `tests/test_outputs.py` 36/36
 - [x] Stage 6 – Trends: FUXA DAQ on `FillLevel`, `FillSetpoint`, `GoodCount`, `State`, view Trends with 3 realtime charts (stepAfter, history reloaded when the view opens), history on volume `fuxa-daq`; `test_hmi_tags.py` 10/10 (H9, H10), e2e twice: 45 fill peaks at 500 ml = GoodCount +44 (+1 inside)
-- [ ] Stage 7 – Demo and wrap-up: 7.1–7.3 and 7.5 done (2026-11-04; demo script since grown to five machines, rehearsed 2026-11-28), 7.4 optional, 7.6 open (`docs/hmi/roadmap.md`)
+- [x] Stage 7 – Demo and wrap-up: 7.1–7.3 and 7.5 done (2026-11-04; demo script since grown to five machines, rehearsed 2026-11-28), 7.4 done 2026-12-01, 7.6 done 2026-12-27 (`docs/hmi/roadmap.md`)
 
 ### 4. Tests
 Most cases are already covered by the stage test scripts (`simulator/tests/`): normal run → `test_station_jobs` 8, empty machine → `test_station_jobs` 1 / `test_stop_state` T2, no product → `test_alarms` N2, C2 full → `test_alarms` B1–B4, jam → `test_alarms` J2–J5, E-stop → `test_outputs` A8 / `test_sequencer` 8, stop during WORK → `test_stop_state` S1–S2, manual + interlocks → `test_outputs` M1–M5, comm lost → stage 1 test. E-stop with a partly filled bottle: `test_estop_resume.py`. Still to run with the simulator (needs bottles that really move station by station): gaps in the bottle supply over several cycles.

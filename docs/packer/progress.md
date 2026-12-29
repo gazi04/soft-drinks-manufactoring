@@ -108,7 +108,7 @@ Timing: the labeler needs ~6 s per bottle, so one pack every ~36 s; the packer i
 - [x] Stage 1 – Collation (gate, count pulse, table, pusher) (2026-11-23): `machines/packer.py` part 1, `test_packer.py` 15 tests
 - [x] Stage 2 – Wrap (wrap conveyor, film roll, feed + pulses, knife, sheet, wrap bar) (2026-11-23, after stage 3): `machines/packer.py` part 3 (`Film`, `Wrapper`), `test_packer.py` +34 tests
 - [x] Stage 3 – Oven + outfeed (temperature, airflow, oven conveyor, shrink, table, palletizer stand-in) (2026-11-23, before stage 2): `machines/packer.py` part 2, `PalletizerStandIn`, `test_packer.py` +15 tests
-- [x] Stage 4 – Plant + test controller (C3 from the packer PLC, line backup) (2026-11-23): `Plant(with_packer=True)`, `PulseWire`, `PackerSensors`, `test_plant_packer.py` 13 tests; PLC gap: no settle time before PUSH (open, see log)
+- [x] Stage 4 – Plant + test controller (C3 from the packer PLC, line backup) (2026-11-23): `Plant(with_packer=True)`, `PulseWire`, `PackerSensors`, `test_plant_packer.py` 13 tests; PLC gap: no settle time before PUSH (fixed 2026-11-23 with `Settle_Timer`, see log)
 - [x] Stage 5 – Fourth link (`PackerPlc`, port 5024) (2026-11-23): `plcs.PackerPlc`, `test_plcs_packer_mapping.py` + `test_plcs_packer_link.py`, live `test_link_packer.py` 10/10
 - [x] Stage 6 – Closed loop, four PLCs (2026-11-23): `loop.run(packer_plc=)`, CLI four PLCs by default + `--no-packer`, panel header line, `hmi.py --packer`, `test_loop_packer.py` 9, live `test_closed_loop_packer.py` 5/5
 - [x] Stage 7 – Commands + scenarios (2026-11-23): fault flags in `machines/packer.py`, 13 commands (`packer=True`), 10 scenarios (target `packer`), live `test_packer_scenarios.py` 30/30
