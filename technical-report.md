@@ -415,6 +415,25 @@ The I16 fix also solves I13 (`docs/hmi/roadmap.md`, I13): 400 simulated clicks, 
 
 After any later edit that moves a page, check the page numbers of the three lists again with a TextMaker PDF.
 
+## Inputs and outputs, X / Y notation (2026-12-29)
+
+The professor's project description asks for the inputs and outputs and their addressing. Written into the .docx (backup `report-before-io-tables-2026-12-29.docx` in the session scratchpad):
+- 3.4: new Tabela 6 (filler, 17 signals); old Tabela 6-14 are now 7-15 (captions, text, list). Table numbers in the notes above are the old ones
+- Shtojca A after References: Tabela A1-A4 (blow moulder 26, syrup room 13, labeler 20, packer 25 signals). All 101 names and addresses checked against `main.ld`. Captions A1-A4 are plain text, not SEQ fields: updating the list of tables in Word drops them
+- 4.1: one sentence pointing to Tabela 6 and Shtojca A
+- 3.3: Delta's X / Y against %IX / %QX. Sources read: Vela 2026b p. 5; Delta Electronics (2013), *ISPSoft user manual*, p. 1-2 (new in References; the year is from the PDF's metadata, 18.01.2013)
+- New citations yellow, new table / appendix references red
+- [ ] page numbers of the three lists: the new entries are estimates; redo from a TextMaker PDF
+- [ ] terms to confirm: "këmbana qendërzuese", "kapësja", "ruli i ngjitësit"
+- [x] screenshots of the simulator panel (section below)
+
+## Simulator screenshots (2026-12-29)
+
+Text approved by the user and written into the .docx (backup `report-before-simulator-figures-2026-12-29.docx` in the session scratchpad); images `images/result/simulator-*-tab.png` and `simulator-syrup-room.png`, taken 2026-12-29 with the line running:
+- 3.5: new Figura 3 (filler tab) with two paragraphs: the parts of the panel, then the machine; old Figura 3-11 are now 4-12 (captions, text, list). Figure numbers in the notes above are the old ones
+- Shtojca B: Figura B1-B4 (blow moulder, syrup room, labeler, packer), one paragraph each. Captions B1-B4 are plain text, not SEQ fields: updating the list of figures in Word drops them
+- [ ] page numbers: also estimates for the new entries; same TextMaker PDF task as above
+
 ## Open questions
 
 - ~~Results order: per machine or per topic~~ – by result (2026-12-12).
