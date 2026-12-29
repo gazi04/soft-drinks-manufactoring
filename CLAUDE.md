@@ -12,7 +12,7 @@ Read before proposing structure or code:
 - `docs/simulator/roadmap.md` — staged build plan for the Python simulator (stages 0–9, test per stage); progress is ticked in `docs/filler/progress.md` section 2.
 - `docs/simulator/design-notes.md` — short answers to the simulator's non-obvious decisions (timing, windows, Modbus link); keep it updated when such a decision changes.
 - `docs/hmi/roadmap.md` — staged build plan for the FUXA HMI (filler stages 0–7, syrup room stages S0–S7, labeler stages L0–L7, packer stages P0–P7, blow moulder stages B0–B7 (done), test per stage, issues I1–I20); progress is ticked there and in section 3 of `docs/filler/progress.md` / `docs/syrup/progress.md` / `docs/labeler/progress.md` and section C of `docs/packer/progress.md`.
-- `docs/scope-options.md` — scope decision (2026-11-09): option B, filler + syrup room committed; labeler, packer, blow moulder are stretch goals (report section 11).
+- `docs/scope-options.md` — scope decision (2026-11-09): option B, filler + syrup room committed; labeler, packer, blow moulder were stretch goals, all built by 2026-11-28 (report section 11).
 - `docs/project-context.md` — course requirements, syllabus topics the project must visibly demonstrate, tool-stack decisions and rejected alternatives.
 
 The student must be able to explain every part of the code (plagiarism rules), so prefer explaining and showing steps over silently doing large changes.
@@ -20,8 +20,8 @@ The student must be able to explain every part of the code (plagiarism rules), s
 ## Commands
 
 ```bash
-# Runtime stack (three OpenPLC runtimes + FUXA)
-docker compose up -d          # filler: editor 127.0.0.1:8443, Modbus 502; syrup room: editor 127.0.0.2:8443, Modbus 5022; labeler: editor 127.0.0.3:8443, Modbus 5023; FUXA http://localhost:1881
+# Runtime stack (five OpenPLC runtimes + FUXA)
+docker compose up -d          # filler: editor 127.0.0.1:8443, Modbus 502; syrup room: editor 127.0.0.2:8443, Modbus 5022; labeler: editor 127.0.0.3:8443, Modbus 5023; packer: editor 127.0.0.4:8443, Modbus 5024; blow moulder: editor 127.0.0.5:8443, Modbus 5025; FUXA http://localhost:1881
 docker compose logs -f openplc
 # The PLC program (libplc_*.so) lives in the build volume (openplc-build / syrup-build) and starts by itself at boot: stop/start/restart
 # keep everything. A container RE-CREATION (compose change, down/up, new image) keeps the program but resets /workdir/plugins.conf
@@ -110,7 +110,7 @@ uv run simulator --headless --scenario index_jam  # one fault scenario by hand (
 curl -s http://localhost:1881/api/project | python3 -m json.tool --sort-keys > docs/hmi/fuxa-project.json
 curl -X POST -H 'Content-Type: application/json' --data @docs/hmi/fuxa-project.json http://localhost:1881/api/project
 (cd simulator && uv run python tests/fuxa_tags.py)      # regenerate devices + tags (filler 44 from address_map.py, syrup room 48 from address_map_syrup.py, labeler 53 from address_map_labeler.py, packer 71 from address_map_packer.py, blow moulder 71 from address_map_blowmoulder.py (HMI B1); one `Machine` per PLC) + test page Blow moulder tags + test page Packer tags + test page Labeler tags + views Line (start)/Filler/Alarms/Trends/Tags/Syrup tags + Syrup room screen (+ its block on Line) + Labeler screen (+ its block and C3 on Line, one row) + Line/Alarms/Trends once more for the syrup room and the labeler, header for five machines (HMI B2; row 2 = the machine of the view; PLC link as a cover inside each machine chip; E-stop as one segment per PLC, a lost PLC shows "no link", issue I17); syrup °C / bar tags scaled in FUXA (expression scale, rounded on write) + 42 alarm definitions (filler 4, syrup room 6, labeler 9 incl. the Roll_Low / Glue_Low warnings on sensor bits, packer 11 incl. the Film_Low warning, blow moulder 12 incl. the Preform_Low warning; one alarm list with a Machine column) + 18 trend charts (filler 3, syrup room 4, labeler 3, packer 3, blow moulder 5; DAQ on 4 + 7 + 4 + 4 + 6 tags, syrup / labeler / packer / blow moulder history in °C / bar) + side menu (fuxa_views.py, fuxa_shapes.py) into the export (export first, import after)
-(cd simulator && uv run python tests/test_hmi_tags.py)  # FUXA: tags = address maps of all three PLCs (H1) + header/Filler/Line/Alarms/Trends (H5-H9), Syrup room (H11), Labeler (H12), Packer (H13) and Blow moulder (H14) screens offline (--offline); FUXA value = PLC value, write path, connected, DAQ history (H2-H4, H10; H2-H4 + H10 also for the syrup and labeler PLCs; H15 = 150 writes through FUXA, none may fail, issue I16)
+(cd simulator && uv run python tests/test_hmi_tags.py)  # FUXA: tags = address maps of all five PLCs (H1) + header/Filler/Line/Alarms/Trends (H5-H9), Syrup room (H11), Labeler (H12), Packer (H13) and Blow moulder (H14) screens offline (--offline); FUXA value = PLC value, write path, connected, DAQ history (H2-H4, H10; H2-H4 + H10 for all five PLCs; H15 = 150 writes through FUXA, none may fail, issue I16)
 ```
 
 The test scripts are plain Modbus scripts against the PLC in the runtime (not collected by pytest; `test_outputs.py` also holds the shared helpers the later filler scripts import). `run_filler.py` / `run_syrup.py` / `run_labeler.py` / `run_packer.py` run one machine's scripts in order, each in its own process with stdin closed (interactive debugger steps skipped), and print a summary (shared code `tests/suite.py`); every script exits 0/1. Add a new test script to the `SCRIPTS` list of its machine. Release all debugger forces first. No linter or formatter is configured yet.

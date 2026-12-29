@@ -109,6 +109,6 @@ uv run python tests/run_filler.py / run_syrup.py / run_labeler.py / run_packer.p
 
 Never run a `tests/*.py` script while the simulator runs: both write the sensors (the simulator would report a "foreign writer").
 
-## Known open point (packer)
+## Settle time before the push (packer, fixed 2026-11-23)
 
-The packer PLC counts the 6th bottle at the gate and pushes the group 0.1–0.2 s later, while that bottle still needs 0.4 s to land on the collation table: the simulator warns `bottle onto the collation table with the pusher out` once per group. The proposed fix is a PLC rung (`Settle_Timer`, TON 0.5 s on WAIT_WRAP before PUSH, `docs/simulator/roadmap.md`, packer stage 4); the closed-loop test counts the warning as a NOTE until then.
+The packer PLC counts the 6th bottle at the gate, but the bottle needs 0.4 s more to land on the collation table. The PLC therefore waits 0.5 s in WAIT_WRAP before PUSH (`Settle_Timer`). If the simulator warns `bottle onto the collation table with the pusher out`, the PLC runs an old program: upload it again. The closed-loop test (check C6) expects 0 of these warnings.
