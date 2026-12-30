@@ -18,6 +18,8 @@ code or structure.
 
 ## 2. What the professor requires
 
+The official project description (original text) is in `project-description.md`.
+
 - Take a **scenario from a real industry** (examples given: meat industry,
   soft drinks).
 - Design the **whole production process from beginning to end** – how the
