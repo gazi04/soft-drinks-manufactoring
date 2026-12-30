@@ -8,6 +8,8 @@ Working notes for the final technical report that goes to Prof. Pajtim Vela (cou
 | --- | --- |
 | `PLC_SKIA_Projekt_RaportiTeknik_26171024_GazmendHalili.docx` | The report itself (university template, Word). The deliverable. |
 | `docs/project-report.md` | Design source of truth; the report's content comes from here. |
+| `docs/project-description.md` | The professor's project description (original text): what the project must contain and the hand-in list. |
+| `docs/report-ladder-plan.md` | Detailed plan for the ladder logic in 4.1 (common and unique parts, figures, renumbering), approved 2026-12-30. |
 | `literature/` | All source PDFs (moved here 2026-12-04; keep out of git). |
 | `literature/iec-61131-3.pdf` | IEC 61131-3:2003, 2nd edition (licensed copy, "no reproduction": cite, never attach or commit). |
 | `literature/modbus-protocol-specification.pdf` | MODBUS Application Protocol Specification V1.1b3 (2012-04-26). |
@@ -79,9 +81,10 @@ Placeholder notes in the template are in Albanian, headings in English.
 - 2026-12-11: **The plain-language rule also holds in chapter 3** (user's decision, from 3.5): no internal names a reader cannot know (C1–C3 removed from 3.5); every term (model, physics, class, sensor / actuator, unit test, cycle, edge, time constant, file lock …) explained where it first appears, with a concrete example; numbered / bulleted lists allowed for steps and decisions (Word lists: added 2026-12-11 as numId 3 / 4; Word renumbered them when the user saved, since 2026-12-12 **bullet = numId 2** – check `numbering.xml` before adding list items).
 - 2026-12-12: **Results ordered by result, not per machine** (user's decision, closes the content-map question): the five machines share one method, so per-machine sections would repeat; the order follows chapter 3 (programs → tests → line → SCADA → objectives); the line working as a whole is the main result and gets its own subchapter; differences between the machines go into one table in 4.1.
 - 2026-12-12: **The course-topic table goes into 4.5 Arritja e objektivave**, not Discussion (user's decision): it is evidence that objective 6 of 1.3 was met; 4.5 maps all six objectives of 1.3 to where the report shows them. Discussion only comments on it (topics only mentioned, not used, and why).
-- 2026-12-12: **No text on how the ladder was programmed beyond 3.4** (user): chapter 4 shows results only; the scripted rungs of the packer and blow moulder are not mentioned in 3.4 (user: ignore it).
+- 2026-12-12 (**replaced 2026-12-30**, see the last entry): **No text on how the ladder was programmed beyond 3.4** (user): chapter 4 shows results only; the scripted rungs of the packer and blow moulder are not mentioned in 3.4 (user: ignore it).
 - 2026-12-03 (**table part replaced 2026-12-23**, see next entry): **Captions follow the template:** figure and table captions below the object, template caption style, visible label in Albanian ("Figura", "Tabela"), Word SEQ fields "Figure" / "Table" so a Table of Figures can list them.
 - 2026-12-23: **Table captions above the table, figure captions below the figure** (Prof. Vela, told to the user): all 14 table captions moved above their tables in the .docx, with "keep with next" so a caption stays on the page of its table. Caption style, numbering (SEQ fields) and figure captions unchanged. APA 7 itself puts figure captions above too; the professor's rule wins.
+- 2026-12-30: **4.1 explains the ladder logic** (user's decision, replaces the one of 2026-12-12): 4.1.1 the parts all five programs share (commands, watchdog, `Outfeed_Full` filter, Stop latch, transitions, alarms, FAULT; the filler as example), 4.1.2 the unique part of each machine. Reason: the professor's project description asks for the ladder logic and its screenshots. Plan: `docs/report-ladder-plan.md`.
 
 ## Literature notes (chapter 2, read in full 2026-12-04)
 
@@ -281,7 +284,25 @@ Template check: topic = 1.1 + 1.2, goals and objectives = 1.3, significance = 1.
 - [x] Verify references: Petruzella in WorldCat, formats against apastyle.apa.org reference examples (ZoteroBib for a second opinion on the web and book entries)
   - 2026-12-12: the local copy has no copyright page; booksellers list ISBN 978-0-07-337384-3, McGraw-Hill, 2016 (one repository 2017): WorldCat (OCLC 920966776) lists "Fifth edition, McGraw-Hill Education, New York, NY, 2017": 2017 is the copyright year, the reference stays as written
 - [x] Keep `literature/` out of git (in `.gitignore`)
-- [ ] Presentation (separate from the report)
+- [ ] **NEXT: Ladder logic of each machine in 4.1** (added 2026-12-29). The professor's project description asks for "Zhvillimi i logjikës së sistemit në Ladder Diagram" and for screenshots of the Ladder Diagram; Figura 4-6 show only the filler and the blow moulder. One key part per machine, not all 527 rungs:
+  - Plan: `docs/report-ladder-plan.md` (approved 2026-12-30): 4.1.1 common parts, 4.1.2 unique parts, eight new figures
+  - [x] find the exact rungs in the `main.ld` files (2026-12-30)
+  - [x] user: nine screenshots in OpenPLC Editor, `images/result/editor-*.png`, all checked (2026-12-30)
+  - [ ] draft 4.1.1 in Albanian; user approves
+  - [ ] draft 4.1.2 and the corrected `EQ` sentence of 3.4; user approves
+  - [ ] crop the eight figures; user looks at them
+  - [ ] back up the .docx, insert text and figures (new "heading 3" style)
+  - [ ] renumber the later figures (captions, text, list), add 4.1.1 / 4.1.2 to the contents
+  - [ ] verify as described in the plan
+- [ ] Finish the report, after the task above, in this order:
+  - [ ] user confirms the terms "këmbana qendërzuese", "kapësja", "ruli i ngjitësit"
+  - [ ] remove the yellow and red markings
+  - [ ] page numbers of the three lists from a TextMaker PDF
+  - [ ] export the final PDF
+- [ ] Presentation (separate from the report): 4 slides done (title, task, line, architecture); missing: Ladder Diagram, simulation and live demo, results, problems and conclusion
+- [ ] Hand-in, as the project description asks:
+  - [ ] video of the project running: normal run, one fault with recovery, emergency stop (before recording: restart FUXA, `demo_check.py`, add syrup in panel tab 2)
+  - [ ] `PLC_ProjektiFinal_26171024_GazmendHalili.rar`: report (.docx and .pdf), .pptx, PLC files, simulator, screenshots, video; without `literature/`, `hmi/`, `.venv`, `.git`, `.claude`, `*.bak` and `simulator/logs/`
 
 ## Review of chapters 1–4 (2026-12-12)
 
@@ -423,8 +444,8 @@ The professor's project description asks for the inputs and outputs and their ad
 - 4.1: one sentence pointing to Tabela 6 and Shtojca A
 - 3.3: Delta's X / Y against %IX / %QX. Sources read: Vela 2026b p. 5; Delta Electronics (2013), *ISPSoft user manual*, p. 1-2 (new in References; the year is from the PDF's metadata, 18.01.2013)
 - New citations yellow, new table / appendix references red
-- [ ] page numbers of the three lists: the new entries are estimates; redo from a TextMaker PDF
-- [ ] terms to confirm: "këmbana qendërzuese", "kapësja", "ruli i ngjitësit"
+- page numbers of the new entries are estimates (see Tasks)
+- three translated terms still to be confirmed (see Tasks)
 - [x] screenshots of the simulator panel (section below)
 
 ## Simulator screenshots (2026-12-29)
@@ -432,7 +453,7 @@ The professor's project description asks for the inputs and outputs and their ad
 Text approved by the user and written into the .docx (backup `report-before-simulator-figures-2026-12-29.docx` in the session scratchpad); images `images/result/simulator-*-tab.png` and `simulator-syrup-room.png`, taken 2026-12-29 with the line running:
 - 3.5: new Figura 3 (filler tab) with two paragraphs: the parts of the panel, then the machine; old Figura 3-11 are now 4-12 (captions, text, list). Figure numbers in the notes above are the old ones
 - Shtojca B: Figura B1-B4 (blow moulder, syrup room, labeler, packer), one paragraph each. Captions B1-B4 are plain text, not SEQ fields: updating the list of figures in Word drops them
-- [ ] page numbers: also estimates for the new entries; same TextMaker PDF task as above
+- page numbers of the new entries are estimates (see Tasks)
 
 ## Open questions
 
