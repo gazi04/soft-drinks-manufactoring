@@ -29,7 +29,7 @@
     <text x="505" y="392" font-size="21" font-weight="bold">20 INDEX</text>
     <text x="505" y="424" font-size="17">IndexMotor ndezur</text>
     <text x="505" y="450" font-size="17">DoorMotor: impuls TP (një shishe)</text>
-    <text x="505" y="476" font-size="17">S6 ↑ → numëruesi CTU +1</text>
+    <text x="505" y="476" font-size="17">S6 ↑ → counter-i CTU +1</text>
 
     <text x="852" y="250" font-size="18" font-weight="bold">15 WAIT_OUTFEED</text>
     <text x="852" y="278" font-size="17">pret daljen (Blocked)</text>
