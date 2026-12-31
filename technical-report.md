@@ -85,6 +85,7 @@ Placeholder notes in the template are in Albanian, headings in English.
 - 2026-12-03 (**table part replaced 2026-12-23**, see next entry): **Captions follow the template:** figure and table captions below the object, template caption style, visible label in Albanian ("Figura", "Tabela"), Word SEQ fields "Figure" / "Table" so a Table of Figures can list them.
 - 2026-12-23: **Table captions above the table, figure captions below the figure** (Prof. Vela, told to the user): all 14 table captions moved above their tables in the .docx, with "keep with next" so a caption stays on the page of its table. Caption style, numbering (SEQ fields) and figure captions unchanged. APA 7 itself puts figure captions above too; the professor's rule wins.
 - 2026-12-30: **4.1 explains the ladder logic** (user's decision, replaces the one of 2026-12-12): 4.1.1 the parts all five programs share (commands, watchdog, `Outfeed_Full` filter, Stop latch, transitions, alarms, FAULT; the filler as example), 4.1.2 the unique part of each machine. Reason: the professor's project description asks for the ladder logic and its screenshots. Plan: `docs/report-ladder-plan.md`.
+- 2026-12-31: **Words that are hard to translate into Albanian stay in English** (Prof. Vela, told to the user: "keep them in English"). The body text stays in Albanian; which terms already translated in the .docx go back to English is still to be agreed with the user.
 
 ## Literature notes (chapter 2, read in full 2026-12-04)
 
@@ -284,18 +285,20 @@ Template check: topic = 1.1 + 1.2, goals and objectives = 1.3, significance = 1.
 - [x] Verify references: Petruzella in WorldCat, formats against apastyle.apa.org reference examples (ZoteroBib for a second opinion on the web and book entries)
   - 2026-12-12: the local copy has no copyright page; booksellers list ISBN 978-0-07-337384-3, McGraw-Hill, 2016 (one repository 2017): WorldCat (OCLC 920966776) lists "Fifth edition, McGraw-Hill Education, New York, NY, 2017": 2017 is the copyright year, the reference stays as written
 - [x] Keep `literature/` out of git (in `.gitignore`)
-- [ ] **NEXT: Ladder logic of each machine in 4.1** (added 2026-12-29). The professor's project description asks for "Zhvillimi i logjikës së sistemit në Ladder Diagram" and for screenshots of the Ladder Diagram; Figura 4-6 show only the filler and the blow moulder. One key part per machine, not all 527 rungs:
+- [x] **Ladder logic of each machine in 4.1** (in the .docx 2026-12-30) (added 2026-12-29). The professor's project description asks for "Zhvillimi i logjikës së sistemit në Ladder Diagram" and for screenshots of the Ladder Diagram; Figura 4-6 show only the filler and the blow moulder. One key part per machine, not all 527 rungs:
   - Plan: `docs/report-ladder-plan.md` (approved 2026-12-30): 4.1.1 common parts, 4.1.2 unique parts, eight new figures
   - [x] find the exact rungs in the `main.ld` files (2026-12-30)
   - [x] user: nine screenshots in OpenPLC Editor, `images/result/editor-*.png`, all checked (2026-12-30)
-  - [ ] draft 4.1.1 in Albanian; user approves
-  - [ ] draft 4.1.2 and the corrected `EQ` sentence of 3.4; user approves
-  - [ ] crop the eight figures; user looks at them
-  - [ ] back up the .docx, insert text and figures (new "heading 3" style)
-  - [ ] renumber the later figures (captions, text, list), add 4.1.1 / 4.1.2 to the contents
-  - [ ] verify as described in the plan
+  - [x] 4.1.1, 4.1.2 and the corrected `EQ` sentence of 3.4 written directly into the .docx at the user's request (2026-12-30)
+  - [x] eight figures cropped: `images/ladder-*.png`
+  - [x] wording review of 4.1.1 and 4.1.2: ten changes approved by the user and written into the .docx (2026-12-30)
+  - [ ] user reads 4.1.1, 4.1.2 and the changed sentence in 3.4 once in full in TextMaker / Word
+  - [x] back up the .docx, insert text and figures (new "heading 3" style)
+  - [x] renumber the later figures (captions, text, list), add 4.1.1 / 4.1.2 to the contents
+  - [x] verify: captions 1-20 in order, references, ids, LibreOffice render of the changed pages
 - [ ] Finish the report, after the task above, in this order:
-  - [ ] user confirms the terms "këmbana qendërzuese", "kapësja", "ruli i ngjitësit"
+  - [x] user confirms the terms "këmbana qendërzuese", "kapësja", "ruli i ngjitësit" (OK 2026-12-30; highlighted yellow in the .docx at the user's request, five places)
+  - [ ] agree the list of terms that go back to English (professor's rule, 2026-12-31), then change them in the .docx (text, tables, captions, figure and table lists)
   - [ ] remove the yellow and red markings
   - [ ] page numbers of the three lists from a TextMaker PDF
   - [ ] export the final PDF
@@ -454,6 +457,19 @@ Text approved by the user and written into the .docx (backup `report-before-simu
 - 3.5: new Figura 3 (filler tab) with two paragraphs: the parts of the panel, then the machine; old Figura 3-11 are now 4-12 (captions, text, list). Figure numbers in the notes above are the old ones
 - Shtojca B: Figura B1-B4 (blow moulder, syrup room, labeler, packer), one paragraph each. Captions B1-B4 are plain text, not SEQ fields: updating the list of figures in Word drops them
 - page numbers of the new entries are estimates (see Tasks)
+
+## Ladder logic in 4.1 (2026-12-30)
+
+Written into the .docx after `docs/report-ladder-plan.md` (backup `report-before-ladder-2026-12-30.docx` in the session scratchpad). No citations (own work); new figure references red.
+- 4.1.1 Pjesët e përbashkëta: commands, watchdog, `Outfeed_Full` filter, Stop latch, transitions, alarms, FAULT. 4.1.2 Pjesët e veçanta: P controller (old text), `Product_Available`, three stations, label mark, oven counter
+- Eight new figures (4, 5, 6, 8, 9, 12, 13, 14) from `images/ladder-*.png`, at most 9.3 cm high; old Figura 4 / 5 / 6 are now 7 / 10 / 11, old 7-12 are 15-20. Figure numbers in the notes above are the old ones
+- 3.4: step decode (`EQ`) and transition rungs (`MOVE`) are separate rungs, as in the programs
+- New styles "heading 3" and "toc 3"; contents and list of figures extended, page numbers from 4.1.1 on are estimates (LibreOffice shift, about 5 pages more)
+- LibreOffice shows every caption as "Figura 1" / "Tabela 1" (it recalculates the SEQ fields wrongly, also in the old file): do not export the final PDF from LibreOffice
+
+Wording revised the same day (user approved ten changes; backup `report-before-deslop-ladder-2026-12-30.docx` in the session scratchpad): repeats of 3.3, 3.4 and 3.6 removed, announcing sentences and "jo X, por Y" removed, openings shortened. New fact in the transitions paragraph: `Seq_Enable` = Auto and `Master_Enable`. Figures and numbering unchanged.
+
+Second wording pass the same day (user approved; backup `report-before-humanizer-2026-12-30.docx` in the session scratchpad): transitions, alarms, syrup room, labeler and packer paragraphs now say what the machine does instead of "Rreshti i parë / dytë ...". No fact, figure or page number changed.
 
 ## Open questions
 

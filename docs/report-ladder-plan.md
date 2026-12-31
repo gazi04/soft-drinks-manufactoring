@@ -1,6 +1,6 @@
 # Plan: ladder logic in report section 4.1
 
-Approved by the user on 2026-12-30. Not yet written into the report; progress is ticked in `technical-report.md` (section "Tasks").
+Approved by the user on 2026-12-30. Carried out the same day: text and figures are in the .docx, the user's reading is still open; progress is ticked in `technical-report.md` (section "Tasks").
 
 ## Context
 
