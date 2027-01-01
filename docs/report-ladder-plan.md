@@ -88,7 +88,7 @@ The report says the transition rungs compare `Step` with `EQ`. In the programs, 
 3. Crop the eight figures -> user looks at them.
 4. Back up the .docx, then insert text and figures. Word and TextMaker closed. A "heading 3" style does not exist in the file yet and must be added (based on heading 2).
 5. Renumber the figures; add the new entries to the list of figures and 4.1.1 / 4.1.2 to the contents.
-6. Update `technical-report.md`. Then the remaining report tasks: terms, markings, page numbers from a TextMaker PDF, final PDF.
+6. Update `technical-report.md`. Then the remaining report tasks: terms (done 2026-12-31, technical terms now in English), markings (removed 2026-12-31), page numbers (rewritten 2026-12-31, comparison with a TextMaker PDF open), final PDF (open).
 
 ## Verification
 

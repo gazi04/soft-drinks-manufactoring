@@ -83,9 +83,9 @@ Placeholder notes in the template are in Albanian, headings in English.
 - 2026-12-12: **The course-topic table goes into 4.5 Arritja e objektivave**, not Discussion (user's decision): it is evidence that objective 6 of 1.3 was met; 4.5 maps all six objectives of 1.3 to where the report shows them. Discussion only comments on it (topics only mentioned, not used, and why).
 - 2026-12-12 (**replaced 2026-12-30**, see the last entry): **No text on how the ladder was programmed beyond 3.4** (user): chapter 4 shows results only; the scripted rungs of the packer and blow moulder are not mentioned in 3.4 (user: ignore it).
 - 2026-12-03 (**table part replaced 2026-12-23**, see next entry): **Captions follow the template:** figure and table captions below the object, template caption style, visible label in Albanian ("Figura", "Tabela"), Word SEQ fields "Figure" / "Table" so a Table of Figures can list them.
-- 2026-12-23: **Table captions above the table, figure captions below the figure** (Prof. Vela, told to the user): all 14 table captions moved above their tables in the .docx, with "keep with next" so a caption stays on the page of its table. Caption style, numbering (SEQ fields) and figure captions unchanged. APA 7 itself puts figure captions above too; the professor's rule wins.
+- 2026-12-23 (**figure part replaced 2027-01-01**: figure captions above the figure, APA 7, user's decision): **Table captions above the table, figure captions below the figure** (Prof. Vela, told to the user): all 14 table captions moved above their tables in the .docx, with "keep with next" so a caption stays on the page of its table. Caption style, numbering (SEQ fields) and figure captions unchanged. APA 7 itself puts figure captions above too; the professor's rule wins.
 - 2026-12-30: **4.1 explains the ladder logic** (user's decision, replaces the one of 2026-12-12): 4.1.1 the parts all five programs share (commands, watchdog, `Outfeed_Full` filter, Stop latch, transitions, alarms, FAULT; the filler as example), 4.1.2 the unique part of each machine. Reason: the professor's project description asks for the ladder logic and its screenshots. Plan: `docs/report-ladder-plan.md`.
-- 2026-12-31: **Words that are hard to translate into Albanian stay in English** (Prof. Vela, told to the user: "keep them in English"). The body text stays in Albanian; which terms already translated in the .docx go back to English is still to be agreed with the user.
+- 2026-12-31: **Words that are hard to translate into Albanian stay in English** (Prof. Vela, told to the user: "keep them in English"). The body text stays in Albanian. Term list agreed with the user and applied the same day, see "English terms (2026-12-31)".
 
 ## Literature notes (chapter 2, read in full 2026-12-04)
 
@@ -206,7 +206,7 @@ Template check: topic = 1.1 + 1.2, goals and objectives = 1.3, significance = 1.
   - [x] (done: column now "Madhësitë kryesore që maten", names corrected; checked 2026-12-27) 1.2 still technical: Tabela 1 column "Vlera kryesore analoge" (drop or rename "Çfarë kontrollohet"), machine names without "e" in the table ("Makina fryrjes" …) (typo "Nivelt" fixed by the user, seen 2026-12-06)
   - [x] 2026-12-03: "Çdo makinë ka PLC-në e vet…" rewritten in plain words (no "sensori i mbushjes", "memorien", "PLC-të" chain); 1.4 "plotësisht" dropped
   - [x] Empty paragraphs between paragraphs (uneven gaps): 1.3 and 2.2 fixed 2026-12-12
-  - [ ] 1.1 left open by the user (2026-12-03, "looks okay"): typos "më pë përdorur", "Petruyella" and the double space fixed by the user (seen 2026-12-06); still open: font Times New Roman 11 (Normal style) instead of the template's 12; optional: one SCADA sentence, one term for the drinks, document language Albanian
+  - [ ] 1.1 left open by the user (2026-12-03, "looks okay"): typos "më pë përdorur", "Petruyella" and the double space fixed by the user (seen 2026-12-06); font of chapter 1 set to 12 like the other chapters (2026-12-31, tables stay 11 everywhere); optional: one SCADA sentence, one term for the drinks, document language Albanian
 - [x] 2 Literature review (written 2026-12-05, reviewed 2026-12-24)
   - [x] Literature collected in `literature/` (2026-12-04): 8 related works, Vidya 2021 and Pandey 2025 dropped
   - [x] Read the 8 papers in full, note the passages + pages to cite ("Literature notes", 2026-12-04)
@@ -298,11 +298,15 @@ Template check: topic = 1.1 + 1.2, goals and objectives = 1.3, significance = 1.
   - [x] verify: captions 1-20 in order, references, ids, LibreOffice render of the changed pages
 - [ ] Finish the report, after the task above, in this order:
   - [x] user confirms the terms "këmbana qendërzuese", "kapësja", "ruli i ngjitësit" (OK 2026-12-30; highlighted yellow in the .docx at the user's request, five places)
-  - [ ] agree the list of terms that go back to English (professor's rule, 2026-12-31), then change them in the .docx (text, tables, captions, figure and table lists)
-  - [ ] remove the yellow and red markings
-  - [ ] page numbers of the three lists from a TextMaker PDF
+  - [x] agree the list of terms that go back to English (professor's rule), change them in the .docx (text, tables, captions, lists) (2026-12-31)
+  - [ ] user reads the changed sentences once in TextMaker / Word
+  - [x] remove the yellow and red markings (10 yellow, 26 red; 2026-12-31, text unchanged)
+  - [x] page numbers of the three lists: all 80 entries rewritten (2026-12-31; Abstract now on page 5, because the lists need a 4th page)
+  - [ ] compare the three lists once with the PDF exported from TextMaker: the numbers come from LibreOffice with line spacing 240 instead of 259 and without its empty pages, which copies TextMaker's page breaks closely (57 / 58 on the verified version of 2026-12-27, 53 / 58 on 2026-12-22 and 2026-12-23, never more than one page off). Least certain: 3.6 (26 or 25) and Tabela 7 (24 or 23)
   - [ ] export the final PDF
-- [ ] Presentation (separate from the report): 4 slides done (title, task, line, architecture); missing: Ladder Diagram, simulation and live demo, results, problems and conclusion
+- [ ] Presentation (separate from the report): structure approved by the user 2026-12-31, all slides built the same day: 11 slides (~14 min incl. a 5 min live demo) + 5 backup slides (line running, fault, recovered, rungs in the Editor, P controller), speaker notes with times and possible questions
+  - The rungs on slides 6 and 7 are redrawn as large shapes (the Editor screenshots are too small for a projector); the screenshots are on backup slide 15
+  - Open: the user's review and rehearsal; ask the professor how many minutes there are (10 min: skip slide 6 and the emergency stop in the demo, shorten the rest)
 - [ ] Hand-in, as the project description asks:
   - [ ] video of the project running: normal run, one fault with recovery, emergency stop (before recording: restart FUXA, `demo_check.py`, add syrup in panel tab 2)
   - [ ] `PLC_ProjektiFinal_26171024_GazmendHalili.rar`: report (.docx and .pdf), .pptx, PLC files, simulator, screenshots, video; without `literature/`, `hmi/`, `.venv`, `.git`, `.claude`, `*.bak` and `simulator/logs/`
@@ -356,7 +360,7 @@ Every citation checked again against its source (IEC, both Modbus documents, PAS
 - 3.6: two more departures from the HMI guideline: alarm colours used for Starved / Blocked (Hollifield & Perez, 2012, f. 9), commands on the level 1 screen (f. 16); 5.3 no longer says "two departures"
 - 3.5: "disa orë" -> about two hours (1 180 bottles at 9 per minute)
 
-Suggested, not applied: one term each for spirale / coil and rezervuar akumulues / tampon, cite lecture 8 for TON / TOF / CTU (new reference), split the two long paragraphs of 3.4, source for the Docker explanation.
+Suggested, not applied: ~~one term each for spirale / coil and rezervuar akumulues / tampon~~ (done 2026-12-31: coil, buffer tank), cite lecture 8 for TON / TOF / CTU (new reference), split the two long paragraphs of 3.4, source for the Docker explanation.
 
 **Done 2026-12-27** (page numbers redone from a TextMaker PDF): one page more since this edit (LibreOffice 50 -> 51, everything from 3.6 on moved by one).
 
@@ -447,8 +451,8 @@ The professor's project description asks for the inputs and outputs and their ad
 - 4.1: one sentence pointing to Tabela 6 and Shtojca A
 - 3.3: Delta's X / Y against %IX / %QX. Sources read: Vela 2026b p. 5; Delta Electronics (2013), *ISPSoft user manual*, p. 1-2 (new in References; the year is from the PDF's metadata, 18.01.2013)
 - New citations yellow, new table / appendix references red
-- page numbers of the new entries are estimates (see Tasks)
-- three translated terms still to be confirmed (see Tasks)
+- page numbers of the new entries: rewritten 2026-12-31 (see Tasks)
+- the three translated terms are English since 2026-12-31 (see "English terms")
 - [x] screenshots of the simulator panel (section below)
 
 ## Simulator screenshots (2026-12-29)
@@ -456,7 +460,7 @@ The professor's project description asks for the inputs and outputs and their ad
 Text approved by the user and written into the .docx (backup `report-before-simulator-figures-2026-12-29.docx` in the session scratchpad); images `images/result/simulator-*-tab.png` and `simulator-syrup-room.png`, taken 2026-12-29 with the line running:
 - 3.5: new Figura 3 (filler tab) with two paragraphs: the parts of the panel, then the machine; old Figura 3-11 are now 4-12 (captions, text, list). Figure numbers in the notes above are the old ones
 - Shtojca B: Figura B1-B4 (blow moulder, syrup room, labeler, packer), one paragraph each. Captions B1-B4 are plain text, not SEQ fields: updating the list of figures in Word drops them
-- page numbers of the new entries are estimates (see Tasks)
+- page numbers of the new entries: rewritten 2026-12-31 (see Tasks)
 
 ## Ladder logic in 4.1 (2026-12-30)
 
@@ -464,12 +468,44 @@ Written into the .docx after `docs/report-ladder-plan.md` (backup `report-before
 - 4.1.1 Pjesët e përbashkëta: commands, watchdog, `Outfeed_Full` filter, Stop latch, transitions, alarms, FAULT. 4.1.2 Pjesët e veçanta: P controller (old text), `Product_Available`, three stations, label mark, oven counter
 - Eight new figures (4, 5, 6, 8, 9, 12, 13, 14) from `images/ladder-*.png`, at most 9.3 cm high; old Figura 4 / 5 / 6 are now 7 / 10 / 11, old 7-12 are 15-20. Figure numbers in the notes above are the old ones
 - 3.4: step decode (`EQ`) and transition rungs (`MOVE`) are separate rungs, as in the programs
-- New styles "heading 3" and "toc 3"; contents and list of figures extended, page numbers from 4.1.1 on are estimates (LibreOffice shift, about 5 pages more)
+- New styles "heading 3" and "toc 3"; contents and list of figures extended, page numbers rewritten 2026-12-31 (see Tasks)
 - LibreOffice shows every caption as "Figura 1" / "Tabela 1" (it recalculates the SEQ fields wrongly, also in the old file): do not export the final PDF from LibreOffice
 
 Wording revised the same day (user approved ten changes; backup `report-before-deslop-ladder-2026-12-30.docx` in the session scratchpad): repeats of 3.3, 3.4 and 3.6 removed, announcing sentences and "jo X, por Y" removed, openings shortened. New fact in the transitions paragraph: `Seq_Enable` = Auto and `Master_Enable`. Figures and numbering unchanged.
 
 Second wording pass the same day (user approved; backup `report-before-humanizer-2026-12-30.docx` in the session scratchpad): transitions, alarms, syrup room, labeler and packer paragraphs now say what the machine does instead of "Rreshti i parë / dytë ...". No fact, figure or page number changed.
+
+## English terms (2026-12-31)
+
+Applied to the .docx (backup `report-before-english-terms-2026-12-31.docx` in the session scratchpad). Replaces the older term choices "spirale SET / RESET", "rezervuar tampon", "këmbana qendërzuese", "kapësja", "ruli i ngjitësit". Prof. Vela's lectures use rung, coil, timer, counter, jump and seal-in themselves.
+- English now: rung, coil, network, power rails, timer, counter, jump, seal-in, interlock, rising / falling edge, edge detection, step decode, function block, bistable, handshake, setpoint, tag (FUXA), gain, unit test, buffer tank, virtual / real / constructive commissioning, coils and holding registers (Modbus), centering bell, gripper, glue roller, stretch rod, wrap bar
+- First use: italics with a short Albanian explanation, then normal text; the Abstract explains its three terms (timer, counter, interlock) on its own
+- Endings with a hyphen: rung-u, rung-ët (as in lecture 9), coil-i, timer-ët, counter-ët, interlock-et, setpoint-et, tag-et
+- Stay Albanian: skanim, histerezë, sekuencer, tufë, kallëp, preformë, shtytës, nxjerrës, ngarkues; "bllokim" only for a jam and the file lock; "rresht" only for a row on a screen
+- Figura 2: "numëruesi CTU" is now "counter-i CTU" (`images/figure-2-filler-states.svg` / `.png` and the picture in the .docx)
+- Also fixed: "paketat" -> "pakot" (Tabela 9), "tavolinë" -> "tryezë" (packer)
+- LibreOffice: 65 pages before and after, every heading and caption on the same page
+
+## List page numbers (2027-01-01)
+
+- Table of Figures and Tables: page numbers rewritten (42 of 43 changed) after the table notes and the two-line table captions moved the report from 61 to 65 pages. Pages taken from a TextMaker PDF export of the .docx and checked in a second export; the contents list was already right
+- Table captions are now two lines ("Tabela 1" / title): do not update the list of tables automatically, it would keep only "Tabela N" and drop A1-A4. After a change that moves pages, rewrite the numbers by hand
+- The PDF in the repo root (10:25) is older than these changes: export it again from TextMaker before the hand-in
+
+## Table notes and fixes (2027-01-01)
+
+- Notes ("Shënim.", Calibri 9 pt like the captions) under Tabela 1, 2, 3, 5, 6, 8, 10, 12, 14; rule: only for other people's data, own measurements or unexplained symbols
+- Citations corrected: 1.4 credits Kampa & Michalski (f. 38-39) only with the problems in the physical implementation, the rest is own reasoning; 2.1 Muralidharan et al. (f. 5) built a physical model and found the filling time by trial and error (the paper does not say the program was tested)
+- Tabela 2: SCADA for Muralidharan "Nuk përmendet"; Tabela 5: SCADA also reads the binary sensors, %QW0 remark moved into the note, column widths changed so the note stays on page 19; Tabela 7: "Shembuj skenarësh"; Tabela 9, 3.5, 3.7: "pa alarm defekti"; Tabela 13 row 1: Tabela 6 and Shtojca A added; Tabela 15: problems numbered 1-5
+- 4.3: the line speed comes from the run of the whole line, not from the batch test of Tabela 12; Shtojca A: how to read (0,1 °C) and (0,01 bar)
+- Checked in a TextMaker export: 65 pages, all page numbers in the three lists right
+
+## Figure captions in APA 7 style (2027-01-01)
+
+- All 24 figure captions now look like the table captions: "Figura N" bold on its own line, title in italics on the next, Calibri 9 pt, black, left-aligned. Above the figure as in APA 7, pictures left-aligned (user's decision, 2027-01-01; replaces the figure part of the 2026-12-23 rule)
+- Tabela 6's caption now uses the caption style like the other tables; Figura 1 is 6 % smaller so that it stays on page 17 with its caption
+- Do not update the list of figures automatically either (it would keep only "Figura N" and drop B1-B4)
+- Checked in a TextMaker export: 65 pages, all page numbers in the three lists right
 
 ## Open questions
 
