@@ -13,6 +13,8 @@ Read before proposing structure or code:
 - `docs/simulator/design-notes.md` — short answers to the simulator's non-obvious decisions (timing, windows, Modbus link); keep it updated when such a decision changes.
 - `docs/hmi/roadmap.md` — staged build plan for the FUXA HMI (filler stages 0–7, syrup room stages S0–S7, labeler stages L0–L7, packer stages P0–P7, blow moulder stages B0–B7 (done), test per stage, issues I1–I20); progress is ticked there and in section 3 of `docs/filler/progress.md` / `docs/syrup/progress.md` / `docs/labeler/progress.md` and section C of `docs/packer/progress.md`.
 - `docs/scope-options.md` — scope decision (2026-11-09): option B, filler + syrup room committed; labeler, packer, blow moulder were stretch goals, all built by 2026-11-28 (report section 11).
+- `technical-report.md` — working notes for the technical report (.docx, in Albanian) that goes to the professor: decisions, citation and term rules, open tasks incl. presentation and hand-in. Read it before any work on the report and record each decision or finished task there.
+- `docs/project-description.md` — the professor's own project description (what the project must contain, hand-in list); do not edit it.
 - `docs/project-context.md` — course requirements, syllabus topics the project must visibly demonstrate, tool-stack decisions and rejected alternatives.
 
 The student must be able to explain every part of the code (plagiarism rules), so prefer explaining and showing steps over silently doing large changes.
